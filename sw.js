@@ -1,5 +1,5 @@
 /* كاش بسيط: التنقل من الشبكة الأول، والباقي من الكاش */
-const CACHE = 'beshry-app-v4';
+const CACHE = 'beshry-app-v5';
 const ASSETS = ['./', './index.html', './app.css', './app.js', './db.js', './manifest.webmanifest', './logo.png', './icon-192.png', './icon-512.png', './icon-180.png', './icon-1024.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

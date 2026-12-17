@@ -144,6 +144,35 @@ function screenCust() {
   </div>`;
 }
 
+/* ===== واتساب المحل: إرسال الطلب كرسالة منظمة ===== */
+function waNumber(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (d.indexOf('00') === 0) d = d.slice(2);
+  if (d.indexOf('20') === 0) return d;
+  if (d.charAt(0) === '0') return '20' + d.slice(1);
+  if (d.length === 10) return '20' + d;
+  return d;
+}
+function waText(order, items) {
+  const L = [];
+  L.push('طلب جديد من ' + (SET.shop_name || 'بشري ماركت'));
+  L.push('رقم الطلب: ' + (order.code || ''));
+  L.push('الاسم: ' + (order.customer_name || ''));
+  L.push('التليفون: ' + (order.customer_phone || ''));
+  L.push('العنوان: ' + (order.address || ''));
+  if (order.note) L.push('ملاحظة: ' + order.note);
+  L.push('');
+  L.push('الأصناف:');
+  (items || []).forEach(i => L.push('• ' + qty(i.qty) + ' × ' + i.name + ' = ' + money(i.line_total) + ' ج.م'));
+  L.push('');
+  L.push('الإجمالي: ' + money(order.total) + ' ج.م');
+  if (order.delivery_free) L.push('التوصيل: مجاني');
+  return L.join('\n');
+}
+function waLink(order, items) {
+  return 'https://wa.me/' + waNumber(SET.shop_phone) + '?text=' + encodeURIComponent(waText(order, items));
+}
+
 function screenTrack(order) {
   const st = STATUS[order.status] || STATUS.new;
   const steps = [['new', 'اتسجل'], ['assigned', 'مع الطيار'], ['onway', 'في الطريق'], ['done', 'اتسلّم']];
@@ -166,7 +195,8 @@ function screenTrack(order) {
     </div>
     <div class="card" style="margin-top:12px"><div class="lrow2"><b>رقم طلبك</b><span class="code">${esc(order.code)}</span></div>
       <p class="tiny" style="margin:8px 0 0">احتفظ بالرقم ده — المحل بيعرفه بيه. مش محتاج تسجل دخول ولا تعمل حساب.</p></div>
-    <button class="btn wide" style="margin-top:12px" data-go="cust">اطلب تاني</button>
+    <a class="btn primary wide" style="margin-top:12px;display:block;text-align:center;text-decoration:none" href="${waLink(order, order.items)}" target="_blank" rel="noopener">ابعت الطلب على واتساب المحل</a>
+    <button class="btn wide" style="margin-top:10px" data-go="cust">اطلب تاني</button>
   </div>`;
 }
 
@@ -417,6 +447,7 @@ async function placeOrder() {
   try { localStorage.setItem('beshry_last_cust', JSON.stringify({ name: name.trim(), phone: ph, address: addr.trim() })); } catch (e) {}
   cart = []; saveCart(); closeCart();
   lastOrderId = order.id;
+  try { window.open(waLink(order, items), '_blank'); } catch (e) {}
   go('track');
 }
 
