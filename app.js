@@ -11,6 +11,9 @@ let cart = [];                 // [{pid,name,price,unit,qty}]
 let route = 'cust';
 let loginRole = 'supervisor';
 let pin = '';
+let loginMode = 'pin';
+let shownRecovery = '';
+let pendingDriver = null;
 let ui = { cat: 'الكل', q: '', filter: 'all', supTab: 'orders' };
 let lastOrderId = null;
 let LAST = {};   // آخر بيانات كتبها العميل في الفورم، عشان الفورم يفتكرها — مش حساب ولا تسجيل دخول
@@ -78,7 +81,83 @@ function freeBanner() {
   return `<div class="free-banner"><span class="fb-ico">${ICO.truck}</span><div><b>${esc(SET.free_delivery_note || 'التوصيل مجاني')}</b>${d ? '<span>لحد ' + d + '</span>' : ''}</div></div>`;
 }
 
+function genRecovery() {
+  const al = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  let out = '';
+  const buf = new Uint8Array(12);
+  if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(buf);
+  else for (let i = 0; i < 12; i++) buf[i] = Math.floor(Math.random() * 256);
+  for (let i = 0; i < 12; i++) out += al[buf[i] % al.length];
+  return out;
+}
+function prettyRecovery(r) { return r.replace(/(.{4})(?=.)/g, '$1-'); }
+function normRecovery(v) { return String(v || '').toUpperCase().replace(/[^0-9A-Z]/g, ''); }
+function codeProblem(code, hashes) {
+  if (!/^\d{4}$/.test(code)) return 'الكود لازم 4 أرقام بالظبط';
+  const dg = code.split('');
+  if (new Set(dg).size === 1) return 'ضعيف: نفس الرقم أربع مرات';
+  const seq = ['0123','1234','2345','3456','4567','5678','6789','9876','8765','7654','6543','5432','4321','3210'];
+  if (seq.indexOf(code) > -1) return 'ضعيف: أرقام متسلسلة';
+  if (/^(19|20)\d\d$/.test(code)) return 'ضعيف: شكله سنة';
+  const phone = String((SET && SET.shop_phone) || '').replace(/\D/g, '');
+  if (phone && phone.indexOf(code) > -1) return 'الكود ده جزء من رقم المحل';
+  if ((hashes || []).indexOf(hashCode4(code)) > -1) return 'الكود ده مستخدم بالفعل';
+  return '';
+}
+
+function screenCodeSet(mode) {
+  const isDriver = mode === 'drvchange';
+  const isChange = mode === 'change' || isDriver;
+  return `
+  <div class="wrap narrow">
+    <button class="back" data-go="cust">‹ رجوع للأصناف</button>
+    <h1 class="q">${isDriver ? 'حدد كودك' : (isChange ? 'تغيير كود المشرف' : 'حدد كود المشرف')}</h1>
+    <p class="sub">4 أرقام إنت اللي بتختارها. مفيش كود جاهز في التطبيق.</p>
+    <div class="card">
+      <div class="field"><label>الكود الجديد</label><input id="ncA" inputmode="numeric" maxlength="4" type="password" autocomplete="new-password"></div>
+      <div class="field" style="margin-top:10px"><label>تأكيد الكود</label><input id="ncB" inputmode="numeric" maxlength="4" type="password" autocomplete="new-password"></div>
+      <button class="btn primary wide" id="ncSave" style="margin-top:14px">${isDriver ? 'احفظ وادخل' : 'احفظ'}</button>
+    </div>
+    <div class="err" id="loginErr"></div>
+    <p class="tiny">مرفوض: 0000، 1111، 1234، أرقام متسلسلة، رقم المحل، أو كود مستخدم قبل كده.</p>
+  </div>`;
+}
+
+function screenRecover() {
+  return `
+  <div class="wrap narrow">
+    <button class="back" data-go="cust">‹ رجوع للأصناف</button>
+    <h1 class="q">نسيت الكود؟</h1>
+    <p class="sub">اكتب كود الاسترجاع اللي ظهرلك مرة واحدة وقت ما حددت كودك.</p>
+    <div class="card">
+      <div class="field"><label>كود الاسترجاع</label><input id="rcCode" dir="ltr" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters"></div>
+      <button class="btn primary wide" id="rcSave" style="margin-top:14px">تحقق</button>
+    </div>
+    <div class="err" id="loginErr"></div>
+  </div>`;
+}
+
+function screenShowRecovery() {
+  return `
+  <div class="wrap narrow">
+    <h1 class="q">كود الاسترجاع</h1>
+    <p class="sub">بيظهر مرة واحدة بس. صوّره أو احفظه — بيه ترجّع حسابك لو نسيت الكود.</p>
+    <div class="card center">
+      <div id="recBox" dir="ltr" style="font-size:20px;letter-spacing:1px;font-weight:800;padding:14px">${esc(prettyRecovery(shownRecovery))}</div>
+      <button class="btn" id="recCopy" style="margin-top:12px">انسخه</button>
+    </div>
+    <button class="btn primary wide" id="recOk" style="margin-top:14px">حفظته — كمّل</button>
+    <p class="tiny">لو ضاع الكود والاسترجاع، إحنا اللي نعمله إعادة تعيين من لوحة التحكم.</p>
+  </div>`;
+}
+
 function screenLogin() {
+  if (loginMode === 'setup') return screenCodeSet('setup');
+  if (loginMode === 'change') return screenCodeSet('change');
+  if (loginMode === 'drvchange') return screenCodeSet('drvchange');
+  if (loginMode === 'recover') return screenRecover();
+  if (loginMode === 'showrec') return screenShowRecovery();
+  if (!SET.supervisor_code_hash) return screenCodeSet('setup');
   return `
   <div class="wrap narrow center">
     <button class="back" data-go="cust">‹ رجوع للأصناف</button>
@@ -92,7 +171,7 @@ function screenLogin() {
       <button class="key ok" data-key="ok">دخول</button>
     </div>
     <div class="err" id="loginErr"></div>
-    <p class="tiny">أول مرة: كود المشرف <b>1234</b> — يتغيّر من شاشة المتجر. الطيار بياخد كوده من المشرف.</p>
+    <button class="quiet" id="forgotBtn" style="margin-top:14px">نسيت الكود؟</button>
   </div>`;
 }
 
@@ -288,18 +367,18 @@ async function paintSup() {
         <div class="grid2">
           <div class="field"><label>اسم الطيار</label><input id="dName" placeholder="مثال: محمود"></div>
           <div class="field"><label>تليفونه</label><input id="dPhone" inputmode="tel" placeholder="01xxxxxxxxx"></div>
-          <div class="field"><label>كود الدخول (4 أرقام)</label><input id="dCode" inputmode="numeric" maxlength="4" placeholder="1234"></div>
+          <div class="field"><label>كود مؤقت (4 أرقام)</label><input id="dCode" inputmode="numeric" maxlength="4" placeholder="اختار 4 أرقام"></div>
           <button class="btn primary" id="dAdd">أضف طيار</button>
         </div>
       </div>
       <div class="list" style="margin-top:12px">
         ${(await API.allDrivers()).map(d => `<div class="card lrow2">
           <div><b>${esc(d.name)}</b><span dir="ltr">${esc(d.phone)}</span></div>
-          <span class="code">كود ${esc(d.code)}</span>
+          ${d.code_hash ? '<span class="code">الكود متعيّن</span>' : `<button class="btn sm" data-drv-code="${d.id}">كود مؤقت</button>`}
           <button class="btn sm ${d.active ? '' : 'primary'}" data-drv-toggle="${d.id}">${d.active ? 'وقفه' : 'شغّله'}</button>
         </div>`).join('')}
       </div>
-      <p class="tiny">الطيار بيتضاف من هنا بس — مفيش تسجيل ذاتي في التطبيق. اللي توقفه مش هيقدر يدخل بكوده.</p>`;
+      <p class="tiny">الطيار بيتضاف من هنا بس — مفيش تسجيل ذاتي في التطبيق. اللي توقفه مش هيقدر يدخل بكوده. الكود المؤقت بيظهرلك مرة واحدة تديه للطيار، وأول دخول بيطلب منه يغيّره لكوده.</p>`;
     return;
   }
   const prods = await API.allProducts();
@@ -331,7 +410,8 @@ async function paintSup() {
         <div class="field"><label>اسم المحل</label><input id="setShop" value="${esc(SET.shop_name || '')}"></div>
         <div class="field"><label>تليفون المحل</label><input id="setPhone" inputmode="tel" value="${esc(SET.shop_phone || '')}"></div>
       </div>
-      <div class="field" style="margin-top:10px;max-width:220px"><label>كود دخول المشرف (4 أرقام)</label><input id="setCode" inputmode="numeric" maxlength="4" value="${esc(SET.supervisor_code || '')}"></div>
+      <div class="lrow" style="margin-top:10px"><span>كود الدخول</span><b>${SET.supervisor_code_hash ? 'محدد' : 'لسه ما اتحددش'}</b></div>
+      <button class="btn" id="codeChange" style="margin-top:10px">تغيير كودي</button>
       <button class="btn primary" id="shopSave" style="margin-top:12px">حفظ بيانات المحل</button>
     </div>
 
@@ -484,7 +564,7 @@ document.addEventListener('click', async e => {
   const t = e.target;
   const goEl = t.closest('[data-go]');
   if (goEl) {
-    if (goEl.dataset.go === 'login') pin = '';
+    if (goEl.dataset.go === 'login') { pin = ''; loginMode = 'pin'; }
     go(goEl.dataset.go);
     return;
   }
@@ -512,11 +592,67 @@ document.addEventListener('click', async e => {
     return;
   }
   if (t.id === 'placeOrder') { placeOrder(); return; }
+  if (t.id === 'forgotBtn') { loginMode = 'recover'; render(); return; }
+  if (t.id === 'rcSave') {
+    const rec = normRecovery(($('#rcCode').value || ''));
+    if (rec.length !== 12) { $('#loginErr').textContent = 'كود الاسترجاع 12 حرف/رقم'; return; }
+    if (await API.checkSupervisorRecovery(rec)) { loginMode = 'change'; render(); return; }
+    $('#loginErr').textContent = 'كود الاسترجاع مش صح';
+    return;
+  }
+  if (t.id === 'recCopy') {
+    try { await navigator.clipboard.writeText(prettyRecovery(shownRecovery)); $('#recCopy').textContent = 'اتنسخ'; }
+    catch (e) { alert('انسخه بإيدك: ' + prettyRecovery(shownRecovery)); }
+    return;
+  }
+  if (t.id === 'recOk') {
+    if (session && session.role === 'supervisor') { loginMode = 'pin'; go('sup'); return; }
+    loginMode = 'pin'; render(); return;
+  }
+  if (t.id === 'ncSave') {
+    const c1 = ($('#ncA').value || '').trim(), c2 = ($('#ncB').value || '').trim();
+    if (c1 !== c2) { $('#loginErr').textContent = 'الكودين مش زي بعض'; return; }
+    const hashes = (await API.driverCodeHashes()).filter(Boolean);
+    const bad = codeProblem(c1, hashes);
+    if (bad) { $('#loginErr').textContent = bad; return; }
+    if (loginMode === 'drvchange') {
+      if (!pendingDriver) { loginMode = 'pin'; render(); return; }
+      await API.setDriverCode(pendingDriver.id, c1);
+      session = { role: 'driver', id: pendingDriver.id, name: pendingDriver.name };
+      pendingDriver = null; saveSession(); pin = ''; loginMode = 'pin'; go('drv');
+      return;
+    }
+    await API.setSupervisorCode(c1);
+    SET = await API.settings();
+    shownRecovery = genRecovery();
+    await API.setSupervisorRecovery(shownRecovery);
+    loginMode = 'showrec'; render();
+    return;
+  }
+  if (t.id === 'codeChange') { pin = ''; loginMode = 'change'; go('login'); return; }
+  const drvCodeBtn = t.closest('[data-drv-code]');
+  if (drvCodeBtn) {
+    const hashes = (await API.driverCodeHashes()).filter(Boolean).concat([SET.supervisor_code_hash].filter(Boolean));
+    let code = '';
+    for (let i = 0; i < 40; i++) {
+      const c = String(Math.floor(1000 + Math.random() * 9000));
+      if (!codeProblem(c, hashes)) { code = c; break; }
+    }
+    if (!code) { alert('مش عارف أولّد كود، جرب تاني'); return; }
+    await API.setDriverTempCode(drvCodeBtn.dataset.drvCode, code);
+    alert('الكود المؤقت: ' + code + '\nقوله للطيار — أول دخول هيطلب منه يغيّره.');
+    await paintSup();
+    return;
+  }
   if (t.id === 'dAdd') {
     const nm = ($('#dName').value || '').trim(), ph = ($('#dPhone').value || '').replace(/\D/g, ''), cd = ($('#dCode').value || '').trim();
-    if (!nm || ph.length < 10 || !/^\d{4}$/.test(cd)) { alert('اكتب الاسم والتليفون وكود 4 أرقام'); return; }
+    if (!nm || ph.length < 10) { alert('اكتب اسم الطيار وتليفونه'); return; }
+    const hashes = (await API.driverCodeHashes()).concat([SET.supervisor_code_hash].filter(Boolean));
+    const bad = codeProblem(cd, hashes);
+    if (bad) { alert(bad); return; }
     await API.addDriver({ name: nm, phone: ph, code: cd });
     await paintSup();
+    alert('الطيار اتضاف. الكود المؤقت: ' + cd + ' — قوله للطيار، وأول دخول هيطلب منه يغيّره.');
     return;
   }
   const tog = t.closest('[data-drv-toggle]');
@@ -558,12 +694,9 @@ document.addEventListener('click', async e => {
     return;
   }
   if (t.id === 'shopSave') {
-    const code = ($('#setCode').value || '').trim();
-    if (!/^\d{4}$/.test(code)) { alert('كود المشرف لازم 4 أرقام'); return; }
     SET = await API.saveSettings({
       shop_name: ($('#setShop').value || '').trim() || SET.shop_name,
-      shop_phone: ($('#setPhone').value || '').replace(/\D/g, ''),
-      supervisor_code: code
+      shop_phone: ($('#setPhone').value || '').replace(/\D/g, '')
     });
     await paintSup();
     alert('اتحفظ');
@@ -607,7 +740,10 @@ async function submitPin() {
     saveSession(); pin = ''; go('sup'); return;
   }
   const d = await API.driverByCode(pin);
-  if (d) { session = { role: 'driver', id: d.id, name: d.name }; saveSession(); pin = ''; go('drv'); return; }
+  if (d) {
+    if (d.must_change) { pendingDriver = d; pin = ''; loginMode = 'drvchange'; render(); return; }
+    session = { role: 'driver', id: d.id, name: d.name }; saveSession(); pin = ''; go('drv'); return;
+  }
   pin = '';
   $$('.pin .dot').forEach(d => d.classList.remove('on'));
   if (err) err.textContent = 'الكود مش مظبوط، جرب تاني';
