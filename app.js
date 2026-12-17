@@ -27,6 +27,38 @@ const ICO = {
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>'
 };
 
+
+/* رسومات الأقسام — خطوط بسيطة بنفس باليتة العلامة */
+const ART = {
+  'ألبان وأجبان': '<path d="M9 3h6v3l2 4v11H7V10l2-4z"/><path d="M9 3h6"/><path d="M7 12h10"/>',
+  'تلاجات': '<rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M6 9h12"/><path d="M9 5.5v2M9 11.5v3"/><path d="M15 17h.01"/>',
+  'بقالة': '<path d="M6 8h12l-1 13H7L6 8z"/><path d="M9 8V6a3 3 0 016 0v2"/><path d="M9 13h6"/>',
+  'معلبات': '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M6 8h12M6 17h12"/><path d="M10 12h4"/>',
+  'مشروبات': '<path d="M8 3h8l-1 6a5 5 0 01-6 0L8 3z"/><path d="M12 14v7M9 21h6"/>',
+  'لحوم ودواجن': '<path d="M14 3c3 0 5 2 5 5 0 2-1 3-2 4l-6 6-2 3-3-3 3-2 6-6c1-1 1-2 1-2 0-1-1-2-2-2s-2 1-2 2l-2-1c0-2 2-4 4-4z"/>',
+  'ورقيات ومستلزمات منزلية': '<ellipse cx="12" cy="12" rx="5" ry="8"/><ellipse cx="12" cy="12" rx="2" ry="3"/>',
+  'مستلزمات أطفال': '<path d="M10 8h4v3l1 2v7H9v-7l1-2z"/><path d="M12 8V6"/><circle cx="12" cy="4.5" r="1.6"/>',
+  'مياه': '<path d="M10 3h4v3l1 2v13H9V8l1-2z"/><path d="M10 3h4"/><circle cx="12" cy="13" r="1"/><circle cx="12" cy="17" r=".8"/>',
+  'سناكس': '<path d="M7 3h10l1 18H6L7 3z"/><path d="M8 8c2 1 6 1 8 0"/><path d="M10 13l1.5 2M14 13l-1.5 2"/>',
+  'بسكوت وحلويات': '<circle cx="12" cy="12" r="8"/><circle cx="9.5" cy="10" r="1"/><circle cx="14" cy="9.5" r="1"/><circle cx="11" cy="15" r="1"/><circle cx="15" cy="14" r="1"/>',
+  'مخبوزات': '<path d="M4 12c0-3 3-6 8-6s8 3 8 6v6a2 2 0 01-2 2H6a2 2 0 01-2-2v-6z"/><path d="M8 10c1 1 3 1.5 4 1.5S15 11 16 10"/>',
+  'مجمدات': '<path d="M12 2v20M4 7l16 10M20 7L4 17"/><path d="M9 5l3 3 3-3M9 19l3-3 3 3"/>',
+  'منظفات': '<path d="M9 8h6v12H9z"/><path d="M10 8V5h4v3"/><path d="M16 6h4M18 6v4"/><path d="M11 12h2"/>',
+  'عناية شخصية': '<path d="M9 9h6v11H9z"/><path d="M11 9V5h2v4"/><path d="M12 3v2"/><path d="M11 14h2"/>',
+  'سجائر': '<rect x="6" y="6" width="12" height="14" rx="1.5"/><path d="M6 10h12"/><path d="M9 14h6"/>',
+  'خضار وفاكهة': '<path d="M12 8c3-3 7-2 7 2 0 4-4 9-7 9s-7-5-7-9c0-4 4-5 7-2z"/><path d="M12 8V5"/><path d="M12 5c1-2 3-2 4-1"/>'
+};
+function catArt(cat) {
+  const body = ART[cat] || ART['بقالة'];
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
+}
+function normAr(t) {
+  return String(t || '')
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
 function saveCart() { try { localStorage.setItem('beshry_cart', JSON.stringify(cart)); } catch (e) {} }
 function loadCart() { try { const r = localStorage.getItem('beshry_cart'); if (r) cart = JSON.parse(r) || []; } catch (e) { cart = []; } }
 function saveSession() { try { localStorage.setItem('beshry_session', JSON.stringify(session)); } catch (e) {} }
@@ -66,31 +98,46 @@ function screenLogin() {
 
 function screenCust() {
   const prods = window.__PRODS || [];
-  const cats = ['الكل', ...Array.from(new Set(prods.map(p => p.cat)))];
-  const term = ui.q.trim().toLowerCase();
-  const list = prods.filter(p => (ui.cat === 'الكل' || p.cat === ui.cat) && (!term || p.name.toLowerCase().includes(term)));
+  const DEPT = ['بقالة','ألبان وأجبان','تلاجات','مخبوزات','مجمدات','لحوم ودواجن','خضار وفاكهة','مشروبات','مياه','سناكس','بسكوت وحلويات','منظفات','عناية شخصية','ورقيات ومستلزمات منزلية','مستلزمات أطفال','سجائر'];
+  const present = new Set(prods.map(p => p.cat));
+  const cats = ['الكل', ...DEPT.filter(d => present.has(d)), ...[...present].filter(c => DEPT.indexOf(c) === -1)];
+  const term = normAr(ui.q);
+  const list = prods.filter(p => {
+    if (ui.cat !== 'الكل' && p.cat !== ui.cat) return false;
+    if (!term) return true;
+    const hay = normAr(p.name) + ' ' + normAr(p.cat);
+    return term.split(' ').every(w => hay.indexOf(w) > -1);
+  });
   return `
   <div class="wrap">
     <div class="brand sm">
       <img class="logo-img" src="logo.png" alt="بشري ماركت">
-      <div class="brand-txt"><b>${esc(SET.shop_name)}</b><span>${prods.length} صنف</span></div>
+      <div class="brand-txt"><b>${esc(SET.shop_name)}</b><span>${prods.length} صنف في ${cats.length - 1} قسم</span></div>
     </div>
     ${freeBanner()}
-    <div class="search"><span class="sico">${ICO.search}</span><input id="q" placeholder="بتدور على إيه؟" value="${esc(ui.q)}"></div>
-    <div class="chips">${cats.map(c => `<button class="chip ${c === ui.cat ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <div class="search"><span class="sico">${ICO.search}</span><input id="q" placeholder="بتدور على إيه؟ لبن، أرز، شيبسي…" value="${esc(ui.q)}"></div>
+    <div class="tiles">
+      ${cats.map(c => `<button class="tile ${c === ui.cat ? 'on' : ''}" data-cat="${esc(c)}">
+        <span class="tile-art">${c === 'الكل' ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 7h7v7H4zM13 7h7v7h-7zM4 16h7v4H4zM13 16h7v4h-7z"/></svg>' : catArt(c)}</span>
+        <span class="tile-t">${esc(c)}</span>
+      </button>`).join('')}
+    </div>
+    ${ui.cat !== 'الكل' ? '<div class="secrow"><b>' + esc(ui.cat) + '</b><span>' + list.length + ' صنف</span></div>' : ''}
+    ${ui.cat !== 'الكل' && list.some(p => p.sub) ? '<div class="subrow">' + Array.from(new Set(list.map(p => p.sub).filter(Boolean))).map(sb => '<span class="subchip">' + esc(sb) + '</span>').join('') + '</div>' : ''}
     <div class="grid">
       ${list.length ? list.map(p => {
         const n = cart.find(i => i.pid === p.id);
-        return `<div class="pcard">
+        return `<article class="pcard">
+          <div class="pimg">${catArt(p.cat)}</div>
           <div class="pname">${esc(p.name)}</div>
-          <div class="punit">${esc(p.unit)}</div>
+          <div class="pmeta">${esc(p.unit)}</div>
           <div class="prow">
             <span class="price">${money(p.price)} <small>ج.م</small></span>
             ${n ? `<div class="step"><button data-dec="${p.id}">−</button><span>${qty(n.qty)}</span><button data-inc="${p.id}">+</button></div>`
-                : `<button class="add" data-inc="${p.id}">+</button>`}
+                : `<button class="add" data-inc="${p.id}" aria-label="أضف ${esc(p.name)}">+</button>`}
           </div>
-        </div>`;
-      }).join('') : '<div class="empty">مفيش حاجة بالاسم ده</div>'}
+        </article>`;
+      }).join('') : '<div class="empty">مفيش صنف بالاسم ده — جرب كلمة تانية</div>'}
     </div>
     <div class="admin-door"><button class="quiet" data-go="login"><span class="lock">${ICO.lock}</span>دخول الإدارة</button></div>
     ${cartCount() ? `<div class="cartbar" data-cart="1"><span class="cb-count">${cartCount()}</span><span class="cb-txt">السلة</span><b>${money(cartTotal())} ج.م</b><span class="cb-go">اعرض ›</span></div>` : ''}
