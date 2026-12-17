@@ -483,10 +483,8 @@ const SEED_PRODUCTS = [
  }
 ];
 
-const SEED_DRIVERS = [
-  { id: 'drv-1', name: 'محمد', phone: '01101906143', code: '1111', active: true },
-  { id: 'drv-2', name: 'كريم', phone: '01000000002', code: '2222', active: true }
-];
+/* مفيش طيارين جاهزين — المشرف هو اللي بيضيفهم */
+const SEED_DRIVERS = [];
 
 const SEED_SETTINGS = {
   shop_name: 'بشري ماركت',
@@ -534,6 +532,18 @@ const API = {
 
   async products() {
     return dbLoad().products.filter(p => p.active).sort((a, b) => a.sort - b.sort);
+  },
+  async allProducts() { return dbLoad().products.slice().sort((a, b) => a.sort - b.sort); },
+  async updateProduct(id, patch) {
+    const d = dbLoad();
+    const p = d.products.find(x => x.id === id);
+    if (p) { Object.assign(p, patch); dbSave(); }
+    return p;
+  },
+  async addProduct(row) {
+    const d = dbLoad();
+    const p = { id: 'p-' + Date.now().toString(36), name: row.name, price: row.price, cat: row.cat, unit: row.unit, active: true, sort: (d.products.reduce((a, x) => Math.max(a, x.sort), 0) || 0) + 1 };
+    d.products.push(p); dbSave(); return p;
   },
 
   async drivers() { return dbLoad().drivers.filter(d => d.active); },

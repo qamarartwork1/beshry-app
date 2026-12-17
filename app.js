@@ -90,7 +90,7 @@ function screenLogin() {
       <button class="key ok" data-key="ok">دخول</button>
     </div>
     <div class="err" id="loginErr"></div>
-    <p class="tiny">للتجربة دلوقتي: المشرف <b>1234</b> — الطيار <b>1111</b> أو <b>2222</b></p>
+    <p class="tiny">${isSup ? 'كود المشرف الافتراضي <b>1234</b> — تقدر تغيّره من شاشة المتجر بعد الدخول.' : 'الكود بيديه لك المشرف.'}</p>
   </div>`;
 }
 
@@ -255,7 +255,7 @@ async function paintSup() {
       <p class="tiny">الطيار بيتضاف من هنا بس — مفيش تسجيل ذاتي في التطبيق. اللي توقفه مش هيقدر يدخل بكوده.</p>`;
     return;
   }
-  const prods = await API.products();
+  const prods = await API.allProducts();
   body.innerHTML = `
     <div class="card" style="margin-top:12px">
       <label class="switch">
@@ -267,11 +267,36 @@ async function paintSup() {
         <div class="field"><label>مجاني لحد تاريخ</label><input type="date" id="freeUntil" value="${esc(SET.free_delivery_until || '')}"></div>
         <div class="field"><label>الجملة اللي تظهر للعميل</label><input id="freeNote" value="${esc(SET.free_delivery_note || '')}"></div>
       </div>
-      <button class="btn primary" id="freeSave">حفظ</button>
+      <button class="btn primary" id="freeSave" style="margin-top:12px">حفظ</button>
     </div>
+
     <div class="card" style="margin-top:12px">
-      <div class="lrow2"><b>الأصناف</b><span>${prods.length} صنف في ${new Set(prods.map(p => p.cat)).size} أقسام</span></div>
-      <p class="tiny" style="margin-top:8px">تعديل الأسعار والأصناف جاي في الخطوة اللي بعد كده — دلوقتي الأصناف بتتقرأ من نفس قائمة الكاشير.</p>
+      <h3 class="h3">بيانات المحل</h3>
+      <div class="grid2" style="margin-top:12px">
+        <div class="field"><label>اسم المحل</label><input id="setShop" value="${esc(SET.shop_name || '')}"></div>
+        <div class="field"><label>تليفون المحل</label><input id="setPhone" inputmode="tel" value="${esc(SET.shop_phone || '')}"></div>
+      </div>
+      <div class="field" style="margin-top:10px;max-width:220px"><label>كود دخول المشرف (4 أرقام)</label><input id="setCode" inputmode="numeric" maxlength="4" value="${esc(SET.supervisor_code || '')}"></div>
+      <button class="btn primary" id="shopSave" style="margin-top:12px">حفظ بيانات المحل</button>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <h3 class="h3">الأصناف (${prods.filter(p => p.active).length} ظاهر للعميل)</h3>
+      <div class="grid2" style="margin-top:12px">
+        <div class="field"><label>صنف جديد — الاسم</label><input id="pName" placeholder="مثال: جبنة قريش 500 جم"></div>
+        <div class="field"><label>السعر</label><input id="pPrice" type="number" step="0.5" inputmode="decimal" placeholder="0"></div>
+        <div class="field"><label>الوحدة</label><input id="pUnit" placeholder="علبة / كجم / كيس"></div>
+        <div class="field"><label>القسم</label><input id="pCat" placeholder="بقالة"></div>
+      </div>
+      <button class="btn primary" id="pAdd" style="margin-top:12px">أضف الصنف</button>
+      <div class="plist" style="margin-top:14px">
+        ${prods.map(p => `<div class="prow2 ${p.active ? '' : 'off'}">
+          <span class="pn">${esc(p.name)}</span>
+          <input class="pinput" type="number" step="0.5" inputmode="decimal" value="${p.price}" data-price="${p.id}">
+          <button class="btn sm" data-saveprod="${p.id}">حفظ</button>
+          <button class="btn sm ${p.active ? 'ghost' : 'primary'}" data-toggleprod="${p.id}">${p.active ? 'اخفيه' : 'شغّله'}</button>
+        </div>`).join('')}
+      </div>
     </div>`;
 }
 
@@ -300,7 +325,7 @@ async function paintDrv() {
             : `<button class="btn sm primary" data-drv="done" data-id="${o.id}">اتسلّم للعميل</button>`}
         </div>
       </div>`;
-    }).join('') : '<div class="empty">مفيش طلبات عليك دلوقتي</div>'}
+    }).join('') : '<div class="empty">مفيش طلبات عليك دلوقتي — أول ما المشرف يسندلك طلب هيظهر هنا</div>'}
     ${done.length ? `<h2 class="sec">خلصت النهاردة (${done.length})</h2>` + done.slice(0, 6).map(o =>
       `<div class="card lrow2"><div><b>${esc(o.code)}</b><span>${esc(o.customer_name)}</span></div><b>${money(o.total)} ج.م</b></div>`).join('') : ''}`;
 }
@@ -445,6 +470,47 @@ document.addEventListener('click', async e => {
     const d = all.find(x => x.id === id);
     await API.setDriverActive(id, !d.active);
     await paintSup();
+    return;
+  }
+  const saveProd = t.closest('[data-saveprod]');
+  if (saveProd) {
+    const id = saveProd.dataset.saveprod;
+    const inp = document.querySelector('[data-price="' + id + '"]');
+    const v = parseFloat(inp.value);
+    if (!(v >= 0)) { alert('اكتب سعر صح'); return; }
+    await API.updateProduct(id, { price: Math.round(v * 100) / 100 });
+    await paintSup();
+    return;
+  }
+  const toggleProd = t.closest('[data-toggleprod]');
+  if (toggleProd) {
+    const id = toggleProd.dataset.toggleprod;
+    const all = await API.allProducts();
+    const p = all.find(x => x.id === id);
+    await API.updateProduct(id, { active: !p.active });
+    await paintSup();
+    return;
+  }
+  if (t.id === 'pAdd') {
+    const nm = ($('#pName').value || '').trim();
+    const pr = parseFloat(($('#pPrice').value || '').replace(',', '.'));
+    const un = ($('#pUnit').value || '').trim() || 'قطعة';
+    const ct = ($('#pCat').value || '').trim() || 'بقالة';
+    if (!nm || !(pr >= 0)) { alert('اكتب اسم الصنف والسعر'); return; }
+    await API.addProduct({ name: nm, price: Math.round(pr * 100) / 100, unit: un, cat: ct });
+    await paintSup();
+    return;
+  }
+  if (t.id === 'shopSave') {
+    const code = ($('#setCode').value || '').trim();
+    if (!/^\d{4}$/.test(code)) { alert('كود المشرف لازم 4 أرقام'); return; }
+    SET = await API.saveSettings({
+      shop_name: ($('#setShop').value || '').trim() || SET.shop_name,
+      shop_phone: ($('#setPhone').value || '').replace(/\D/g, ''),
+      supervisor_code: code
+    });
+    await paintSup();
+    alert('اتحفظ');
     return;
   }
   if (t.id === 'freeSave') {
