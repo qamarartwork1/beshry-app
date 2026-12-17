@@ -1,0 +1,512 @@
+/* ============================================================
+   بشري ماركت — تطبيق الطلبات
+   مشرف / طيار / عميل
+   ============================================================ */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+
+let SET = {};
+let session = null;            // {role:'supervisor'|'driver', id, name} | {role:'customer', phone}
+let cart = [];                 // [{pid,name,price,unit,qty}]
+let route = 'home';
+let loginRole = 'supervisor';
+let pin = '';
+let ui = { cat: 'الكل', q: '', filter: 'all', supTab: 'orders' };
+let lastOrderId = null;
+let LAST = {};   // آخر بيانات كتبها العميل في الفورم، عشان الفورم يفتكرها — مش حساب ولا تسجيل دخول
+
+
+const ICO = {
+  cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2A2 2 0 009.4 17h8.2a2 2 0 002-1.6L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>',
+  bike: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="3"/><circle cx="18.5" cy="17.5" r="3"/><path d="M8.5 17.5h6l-2-6h-4"/><path d="M12.5 11.5L15 6h3"/><path d="M9 6h4"/></svg>',
+  receipt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
+  truck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.6"/><circle cx="17.5" cy="18" r="1.6"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>',
+  note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L20 8l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>'
+};
+
+function saveCart() { try { localStorage.setItem('beshry_cart', JSON.stringify(cart)); } catch (e) {} }
+function loadCart() { try { const r = localStorage.getItem('beshry_cart'); if (r) cart = JSON.parse(r) || []; } catch (e) { cart = []; } }
+function saveSession() { try { localStorage.setItem('beshry_session', JSON.stringify(session)); } catch (e) {} }
+function loadSession() { try { const r = localStorage.getItem('beshry_session'); if (r) session = JSON.parse(r); } catch (e) { session = null; } }
+function cartCount() { return cart.reduce((a, i) => a + i.qty, 0); }
+function cartTotal() { return Math.round(cart.reduce((a, i) => a + i.price * i.qty, 0) * 100) / 100; }
+
+function go(r) { route = r; render(); window.scrollTo(0, 0); }
+
+/* ============================================================
+   الشاشات
+   ============================================================ */
+function screenHome() {
+  return `
+  <div class="wrap narrow">
+    <div class="brand">
+      <div class="logo">ب</div>
+      <div class="brand-txt"><b>${esc(SET.shop_name)}</b><span>اطلب من البيت — إحنا نوصلك</span></div>
+    </div>
+    ${freeBanner()}
+    <h1 class="q">انت مين؟</h1>
+    <div class="roles">
+      <button class="role-card cust" data-go="cust">
+        <span class="rc-ico">${ICO.cart}</span>
+        <b>عايز أطلب</b>
+        <small>اتفرج على الأصناف واطلب في دقيقة</small>
+      </button>
+      <button class="role-card drv" data-go="login" data-role="driver">
+        <span class="rc-ico">${ICO.bike}</span>
+        <b>أنا الطيار</b>
+        <small>الطلبات اللي عليّا</small>
+      </button>
+      <button class="role-card sup" data-go="login" data-role="supervisor">
+        <span class="rc-ico">${ICO.receipt}</span>
+        <b>أنا المشرف</b>
+        <small>الطلبات والطيارين والمتجر</small>
+      </button>
+    </div>
+    <p class="tiny">التطبيق بيشتغل على الموبايل والكمبيوتر، وتقدر تضيفه لشاشة الموبايل زي أي تطبيق.</p>
+  </div>`;
+}
+
+function freeBanner() {
+  if (SET.free_delivery !== 'on') return '';
+  const until = SET.free_delivery_until ? new Date(SET.free_delivery_until + 'T23:59:59') : null;
+  const d = until ? until.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }) : '';
+  return `<div class="free-banner"><span class="fb-ico">${ICO.truck}</span><div><b>${esc(SET.free_delivery_note || 'التوصيل مجاني')}</b>${d ? '<span>لحد ' + d + '</span>' : ''}</div></div>`;
+}
+
+function screenLogin() {
+  const isSup = loginRole === 'supervisor';
+  return `
+  <div class="wrap narrow center">
+    <button class="back" data-go="home">‹ رجوع</button>
+    <h1 class="q">${isSup ? 'كود المشرف' : 'كود الطيار'}</h1>
+    <p class="sub">اكتب الـ4 أرقام بتوعك</p>
+    <div class="pin">${[0, 1, 2, 3].map(i => `<span class="dot ${pin.length > i ? 'on' : ''}"></span>`).join('')}</div>
+    <div class="keypad">
+      ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="key" data-key="${n}">${n}</button>`).join('')}
+      <button class="key ghost" data-key="del">⌫</button>
+      <button class="key" data-key="0">0</button>
+      <button class="key ok" data-key="ok">دخول</button>
+    </div>
+    <div class="err" id="loginErr"></div>
+    <p class="tiny">للتجربة دلوقتي: المشرف <b>1234</b> — الطيار <b>1111</b> أو <b>2222</b></p>
+  </div>`;
+}
+
+function screenCust() {
+  const prods = window.__PRODS || [];
+  const cats = ['الكل', ...Array.from(new Set(prods.map(p => p.cat)))];
+  const term = ui.q.trim().toLowerCase();
+  const list = prods.filter(p => (ui.cat === 'الكل' || p.cat === ui.cat) && (!term || p.name.toLowerCase().includes(term)));
+  return `
+  <div class="wrap">
+    <div class="brand sm">
+      <div class="logo">ب</div>
+      <div class="brand-txt"><b>${esc(SET.shop_name)}</b><span>${prods.length} صنف</span></div>
+    </div>
+    ${freeBanner()}
+    <div class="search"><span class="sico">${ICO.search}</span><input id="q" placeholder="بتدور على إيه؟" value="${esc(ui.q)}"></div>
+    <div class="chips">${cats.map(c => `<button class="chip ${c === ui.cat ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <div class="grid">
+      ${list.length ? list.map(p => {
+        const n = cart.find(i => i.pid === p.id);
+        return `<div class="pcard">
+          <div class="pname">${esc(p.name)}</div>
+          <div class="punit">${esc(p.unit)}</div>
+          <div class="prow">
+            <span class="price">${money(p.price)} <small>ج.م</small></span>
+            ${n ? `<div class="step"><button data-dec="${p.id}">−</button><span>${qty(n.qty)}</span><button data-inc="${p.id}">+</button></div>`
+                : `<button class="add" data-inc="${p.id}">+</button>`}
+          </div>
+        </div>`;
+      }).join('') : '<div class="empty">مفيش حاجة بالاسم ده</div>'}
+    </div>
+    ${cartCount() ? `<div class="cartbar" data-cart="1"><span class="cb-count">${cartCount()}</span><span class="cb-txt">السلة</span><b>${money(cartTotal())} ج.م</b><span class="cb-go">اعرض ›</span></div>` : ''}
+  </div>`;
+}
+
+function screenTrack(order) {
+  const st = STATUS[order.status] || STATUS.new;
+  const steps = [['new', 'اتسجل'], ['assigned', 'مع الطيار'], ['onway', 'في الطريق'], ['done', 'اتسلّم']];
+  return `
+  <div class="wrap narrow">
+    <button class="back" data-go="cust">‹ رجوع للأصناف</button>
+    <div class="track-head">
+      <span class="pill ${st.cls}">${st.label}</span>
+      <h1 class="q">طلب ${esc(order.code)}</h1>
+      <p class="sub">${order.items.length} صنف — ${money(order.total)} ج.م</p>
+    </div>
+    <div class="timeline">
+      ${steps.map((s, i) => `<div class="tl ${(STATUS[order.status].step >= i + 1) ? 'on' : ''}"><span class="dot"></span><b>${s[1]}</b></div>`).join('')}
+    </div>
+    <div class="card">
+      ${order.items.map(i => `<div class="lrow"><span>${qty(i.qty)} × ${esc(i.name)}</span><b>${money(i.line_total)}</b></div>`).join('')}
+      <div class="lrow tot"><span>الإجمالي</span><b>${money(order.total)} ج.م</b></div>
+      ${order.delivery_free ? '<div class="lrow small"><span>التوصيل</span><b>مجاني</b></div>' : ''}
+      <div class="lrow small"><span>العنوان</span><b>${esc(order.address)}</b></div>
+    </div>
+    <div class="card" style="margin-top:12px"><div class="lrow2"><b>رقم طلبك</b><span class="code">${esc(order.code)}</span></div>
+      <p class="tiny" style="margin:8px 0 0">احتفظ بالرقم ده — المحل بيعرفه بيه. مش محتاج تسجل دخول ولا تعمل حساب.</p></div>
+    <button class="btn wide" style="margin-top:12px" data-go="cust">اطلب تاني</button>
+  </div>`;
+}
+
+function screenSup() {
+  return `
+  <div class="wrap">
+    <div class="brand sm">
+      <div class="logo">ب</div>
+      <div class="brand-txt"><b>لوحة المشرف</b><span>${esc(SET.shop_name)}</span></div>
+      <button class="link" data-logout="1">خروج</button>
+    </div>
+    <div class="tabs">
+      <button class="tab ${ui.supTab === 'orders' ? 'on' : ''}" data-tab="orders">الطلبات</button>
+      <button class="tab ${ui.supTab === 'drivers' ? 'on' : ''}" data-tab="drivers">الطيارين</button>
+      <button class="tab ${ui.supTab === 'store' ? 'on' : ''}" data-tab="store">المتجر</button>
+    </div>
+    <div id="supBody"></div>
+  </div>`;
+}
+
+function screenDrv() {
+  return `
+  <div class="wrap">
+    <div class="brand sm">
+      <div class="logo">ب</div>
+      <div class="brand-txt"><b>${esc(session ? session.name : '')}</b><span>طلباتك النهاردة</span></div>
+      <button class="link" data-logout="1">خروج</button>
+    </div>
+    <div id="drvBody"><div class="empty">بيحمّل…</div></div>
+  </div>`;
+}
+
+/* ============================================================
+   الرسم
+   ============================================================ */
+async function render() {
+  const app = $('#app');
+  if (route === 'home') app.innerHTML = screenHome();
+  else if (route === 'login') app.innerHTML = screenLogin();
+  else if (route === 'cust') { window.__PRODS = await API.products(); app.innerHTML = screenCust(); }
+  else if (route === 'track') { const o = await API.order(lastOrderId); app.innerHTML = o ? screenTrack(o) : '<div class="empty">الطلب مش موجود</div>'; }
+  else if (route === 'sup') { app.innerHTML = screenSup(); await paintSup(); }
+  else if (route === 'drv') { app.innerHTML = screenDrv(); await paintDrv(); }
+  else app.innerHTML = screenHome();
+  if (route === 'cust') paintCartState();
+  if (cartOpen) paintCartSheet();
+}
+
+/* ---------- المشرف ---------- */
+async function paintSup() {
+  const body = $('#supBody');
+  if (!body) return;
+  if (ui.supTab === 'orders') {
+    const all = await API.orders({});
+    const drivers = await API.drivers();
+    const counts = { all: all.length };
+    ['new', 'assigned', 'onway', 'done'].forEach(k => counts[k] = all.filter(o => o.status === k).length);
+    const list = ui.filter === 'all' ? all : all.filter(o => o.status === ui.filter);
+    body.innerHTML = `
+      <div class="chips" style="margin-top:12px">
+        ${[['all', 'الكل'], ['new', 'جديد'], ['assigned', 'مع الطيار'], ['onway', 'في الطريق'], ['done', 'اتسلّم']]
+          .map(f => `<button class="chip ${ui.filter === f[0] ? 'on' : ''}" data-filter="${f[0]}">${f[1]} ${counts[f[0]] ? '· ' + counts[f[0]] : ''}</button>`).join('')}
+      </div>
+      <div class="list">
+        ${list.length ? list.map(o => {
+          const st = STATUS[o.status] || STATUS.new;
+          const drv = drivers.find(d => d.id === o.driver_id);
+          return `<div class="card order">
+            <div class="ohead"><b>${esc(o.code)}</b><span class="pill ${st.cls}">${st.label}</span><span class="ago">${timeAgo(o.created_at)}</span></div>
+            <div class="oname">${esc(o.customer_name)} — <span dir="ltr">${esc(o.customer_phone)}</span></div>
+            <div class="oaddr">${esc(o.address)}</div>
+            <div class="oitems">${o.items.map(i => qty(i.qty) + '× ' + esc(i.name)).join(' · ')}</div>
+            <div class="ofoot">
+              <b class="otot">${money(o.total)} ج.م</b>
+              ${o.status === 'new' ? `<select class="sel" data-assign="${o.id}">
+                  <option value="">اختار طيار…</option>
+                  ${drivers.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}
+                </select>` : (drv ? `<span class="drvtag">🛵 ${esc(drv.name)}</span>` : '')}
+              <a class="btn sm ghost" href="tel:${esc(o.customer_phone)}">اتصال</a>
+            </div>
+          </div>`;
+        }).join('') : '<div class="empty">مفيش طلبات في القسم ده</div>'}
+      </div>`;
+    return;
+  }
+  if (ui.supTab === 'drivers') {
+    const drivers = await API.drivers();
+    body.innerHTML = `
+      <div class="card" style="margin-top:12px">
+        <div class="grid2">
+          <div class="field"><label>اسم الطيار</label><input id="dName" placeholder="مثال: محمود"></div>
+          <div class="field"><label>تليفونه</label><input id="dPhone" inputmode="tel" placeholder="01xxxxxxxxx"></div>
+          <div class="field"><label>كود الدخول (4 أرقام)</label><input id="dCode" inputmode="numeric" maxlength="4" placeholder="1234"></div>
+          <button class="btn primary" id="dAdd">أضف طيار</button>
+        </div>
+      </div>
+      <div class="list" style="margin-top:12px">
+        ${(await API.allDrivers()).map(d => `<div class="card lrow2">
+          <div><b>${esc(d.name)}</b><span dir="ltr">${esc(d.phone)}</span></div>
+          <span class="code">كود ${esc(d.code)}</span>
+          <button class="btn sm ${d.active ? '' : 'primary'}" data-drv-toggle="${d.id}">${d.active ? 'وقفه' : 'شغّله'}</button>
+        </div>`).join('')}
+      </div>
+      <p class="tiny">الطيار بيتضاف من هنا بس — مفيش تسجيل ذاتي في التطبيق. اللي توقفه مش هيقدر يدخل بكوده.</p>`;
+    return;
+  }
+  const prods = await API.products();
+  body.innerHTML = `
+    <div class="card" style="margin-top:12px">
+      <label class="switch">
+        <input type="checkbox" id="freeOn" ${SET.free_delivery === 'on' ? 'checked' : ''}>
+        <span class="sl"></span>
+        <span><b>التوصيل مجاني</b><small>اقفلها في أي وقت وترجع رسوم التوصيل</small></span>
+      </label>
+      <div class="grid2" style="margin-top:14px">
+        <div class="field"><label>مجاني لحد تاريخ</label><input type="date" id="freeUntil" value="${esc(SET.free_delivery_until || '')}"></div>
+        <div class="field"><label>الجملة اللي تظهر للعميل</label><input id="freeNote" value="${esc(SET.free_delivery_note || '')}"></div>
+      </div>
+      <button class="btn primary" id="freeSave">حفظ</button>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="lrow2"><b>الأصناف</b><span>${prods.length} صنف في ${new Set(prods.map(p => p.cat)).size} أقسام</span></div>
+      <p class="tiny" style="margin-top:8px">تعديل الأسعار والأصناف جاي في الخطوة اللي بعد كده — دلوقتي الأصناف بتتقرأ من نفس قائمة الكاشير.</p>
+    </div>`;
+}
+
+/* ---------- الطيار ---------- */
+async function paintDrv() {
+  const body = $('#drvBody');
+  if (!body || !session) return;
+  const mine = await API.orders({ driver_id: session.id });
+  const active = mine.filter(o => o.status === 'assigned' || o.status === 'onway');
+  const done = mine.filter(o => o.status === 'done');
+  body.innerHTML = `
+    <h2 class="sec">شغلك دلوقتي (${active.length})</h2>
+    ${active.length ? active.map(o => {
+      const st = STATUS[o.status];
+      return `<div class="card order">
+        <div class="ohead"><b>${esc(o.code)}</b><span class="pill ${st.cls}">${st.label}</span><span class="ago">${timeAgo(o.created_at)}</span></div>
+        <div class="oname">${esc(o.customer_name)}</div>
+        <div class="oaddr"><span class="iico">${ICO.pin}</span>${esc(o.address)}</div>
+        ${o.note ? `<div class="onote"><span class="iico">${ICO.note}</span>${esc(o.note)}</div>` : ''}
+        <div class="oitems">${o.items.map(i => qty(i.qty) + '× ' + esc(i.name)).join(' · ')}</div>
+        <div class="ofoot">
+          <b class="otot">${money(o.total)} ج.م</b>
+          <a class="btn sm ghost" href="tel:${esc(o.customer_phone)}">اتصل</a>
+          <a class="btn sm ghost" href="${waLink(o.customer_phone, 'أهلاً، أنا طيار بشري ماركت ومعايا طلبك ' + o.code)}" target="_blank" rel="noopener">واتساب</a>
+          ${o.status === 'assigned' ? `<button class="btn sm primary" data-drv="onway" data-id="${o.id}">استلمت الطلب</button>`
+            : `<button class="btn sm primary" data-drv="done" data-id="${o.id}">اتسلّم للعميل</button>`}
+        </div>
+      </div>`;
+    }).join('') : '<div class="empty">مفيش طلبات عليك دلوقتي</div>'}
+    ${done.length ? `<h2 class="sec">خلصت النهاردة (${done.length})</h2>` + done.slice(0, 6).map(o =>
+      `<div class="card lrow2"><div><b>${esc(o.code)}</b><span>${esc(o.customer_name)}</span></div><b>${money(o.total)} ج.م</b></div>`).join('') : ''}`;
+}
+
+/* ============================================================
+   السلة
+   ============================================================ */
+let cartOpen = false;
+function openCart() { cartOpen = true; paintCartSheet(); }
+function closeCart() { cartOpen = false; const el = $('#cartSheet'); if (el) el.remove(); const sc = $('#scrim'); if (sc) sc.remove(); }
+
+function paintCartSheet() {
+  let sc = $('#scrim'), sheet = $('#cartSheet');
+  if (!sc) { sc = document.createElement('div'); sc.id = 'scrim'; sc.className = 'scrim'; sc.addEventListener('click', closeCart); document.body.appendChild(sc); }
+  if (!sheet) { sheet = document.createElement('div'); sheet.id = 'cartSheet'; sheet.className = 'sheet'; document.body.appendChild(sheet); }
+  sc.classList.add('on'); sheet.classList.add('on');
+  sheet.innerHTML = `
+    <div class="sheet-head"><b>سلة الطلب</b><button class="x" data-cart-close="1">✕</button></div>
+    <div class="sheet-body">
+      ${cart.length ? cart.map(i => `<div class="citem">
+        <div class="ci-t"><b>${esc(i.name)}</b><span>${money(i.price)} ج.م × ${qty(i.qty)}</span></div>
+        <div class="step"><button data-dec="${i.pid}">−</button><span>${qty(i.qty)}</span><button data-inc="${i.pid}">+</button></div>
+        <b class="ci-l">${money(i.price * i.qty)}</b>
+      </div>`).join('') : '<div class="empty">السلة فاضية</div>'}
+      ${cart.length ? `
+      <div class="grid2" style="margin-top:14px">
+        <div class="field"><label>اسمك</label><input id="cName" placeholder="الاسم" value="${esc(LAST.name || '')}"></div>
+        <div class="field"><label>تليفونك</label><input id="cPhone" inputmode="tel" placeholder="01xxxxxxxxx" value="${esc(LAST.phone || '')}"></div>
+      </div>
+      <div class="field" style="margin-top:10px"><label>العنوان بالتفصيل</label><input id="cAddr" placeholder="الشارع — رقم العمارة — الدور" value="${esc(LAST.address || '')}"></div>
+      <div class="field" style="margin-top:10px"><label>ملاحظات (اختياري)</label><input id="cNote" placeholder="مثال: من غير شطة"></div>
+      <div class="lrow tot" style="margin-top:14px"><span>الإجمالي</span><b>${money(cartTotal())} ج.م</b></div>
+      ${SET.free_delivery === 'on' ? '<div class="lrow small"><span>التوصيل</span><b>مجاني</b></div>' : ''}
+      <button class="btn primary wide" id="placeOrder" style="margin-top:12px">أكد الطلب</button>
+      ` : '<button class="btn wide" data-cart-close="1">ارجع للأصناف</button>'}
+    </div>`;
+}
+
+function paintCartState() {
+  const bar = $('.cartbar');
+  if (bar) {
+    if (!cartCount()) bar.remove();
+    else {
+      bar.querySelector('.cb-count').textContent = cartCount();
+      bar.querySelector('b').textContent = money(cartTotal()) + ' ج.م';
+    }
+  }
+}
+
+async function placeOrder() {
+  const name = ($('#cName') || {}).value || '';
+  const phone = ($('#cPhone') || {}).value || '';
+  const addr = ($('#cAddr') || {}).value || '';
+  const note = ($('#cNote') || {}).value || '';
+  if (!cart.length) return;
+  if (!name.trim()) { alert('اكتب اسمك'); return; }
+  const ph = phone.replace(/\D/g, '');
+  if (ph.length < 10) { alert('اكتب رقم تليفون صح'); return; }
+  if (!addr.trim()) { alert('اكتب العنوان'); return; }
+  const items = cart.map(i => ({
+    product_id: i.pid, name: i.name, price: i.price, qty: i.qty, unit: i.unit,
+    line_total: Math.round(i.price * i.qty * 100) / 100
+  }));
+  const order = await API.createOrder({
+    customer_name: name.trim(),
+    customer_phone: ph,
+    address: addr.trim(),
+    note: note.trim(),
+    total: cartTotal(),
+    delivery_free: SET.free_delivery === 'on'
+  }, items);
+  try { localStorage.setItem('beshry_last_cust', JSON.stringify({ name: name.trim(), phone: ph, address: addr.trim() })); } catch (e) {}
+  cart = []; saveCart(); closeCart();
+  lastOrderId = order.id;
+  go('track');
+}
+
+/* ============================================================
+   الأحداث
+   ============================================================ */
+function addToCart(pid) {
+  const p = (window.__PRODS || []).find(x => x.id === pid);
+  if (!p) return;
+  const it = cart.find(i => i.pid === pid);
+  if (it) it.qty = Math.round((it.qty + 1) * 100) / 100;
+  else cart.push({ pid: p.id, name: p.name, price: p.price, unit: p.unit, qty: 1 });
+  saveCart();
+  render();
+}
+function decFromCart(pid) {
+  const it = cart.find(i => i.pid === pid);
+  if (!it) return;
+  it.qty = Math.round((it.qty - 1) * 100) / 100;
+  if (it.qty <= 0) cart = cart.filter(i => i.pid !== pid);
+  saveCart();
+  render();
+}
+
+document.addEventListener('click', async e => {
+  const t = e.target;
+  const goEl = t.closest('[data-go]');
+  if (goEl) {
+    if (goEl.dataset.role) { loginRole = goEl.dataset.role; pin = ''; }
+    go(goEl.dataset.go);
+    return;
+  }
+  if (t.closest('[data-logout]')) { session = null; saveSession(); go('home'); return; }
+  if (t.closest('[data-cart]')) { openCart(); return; }
+  if (t.closest('[data-cart-close]')) { closeCart(); return; }
+  const inc = t.closest('[data-inc]'), dec = t.closest('[data-dec]');
+  if (inc) { addToCart(inc.dataset.inc); return; }
+  if (dec) { decFromCart(dec.dataset.dec); return; }
+  const cat = t.closest('[data-cat]');
+  if (cat) { ui.cat = cat.dataset.cat; render(); return; }
+  const tab = t.closest('[data-tab]');
+  if (tab) { ui.supTab = tab.dataset.tab; render(); return; }
+  const filt = t.closest('[data-filter]');
+  if (filt) { ui.filter = filt.dataset.filter; await paintSup(); return; }
+  const key = t.closest('[data-key]');
+  if (key) { pressKey(key.dataset.key); return; }
+  const drvBtn = t.closest('[data-drv]');
+  if (drvBtn) {
+    const patch = drvBtn.dataset.drv === 'done'
+      ? { status: 'done', delivered_at: new Date().toISOString() }
+      : { status: 'onway', accepted_at: new Date().toISOString() };
+    await API.updateOrder(drvBtn.dataset.id, patch);
+    await paintDrv();
+    return;
+  }
+  if (t.id === 'placeOrder') { placeOrder(); return; }
+  if (t.id === 'dAdd') {
+    const nm = ($('#dName').value || '').trim(), ph = ($('#dPhone').value || '').replace(/\D/g, ''), cd = ($('#dCode').value || '').trim();
+    if (!nm || ph.length < 10 || !/^\d{4}$/.test(cd)) { alert('اكتب الاسم والتليفون وكود 4 أرقام'); return; }
+    await API.addDriver({ name: nm, phone: ph, code: cd });
+    await paintSup();
+    return;
+  }
+  const tog = t.closest('[data-drv-toggle]');
+  if (tog) {
+    const id = tog.dataset.drvToggle;
+    const all = await API.allDrivers();
+    const d = all.find(x => x.id === id);
+    await API.setDriverActive(id, !d.active);
+    await paintSup();
+    return;
+  }
+  if (t.id === 'freeSave') {
+    const on = $('#freeOn').checked ? 'on' : 'off';
+    SET = await API.saveSettings({ free_delivery: on, free_delivery_until: $('#freeUntil').value, free_delivery_note: $('#freeNote').value });
+    await paintSup();
+    alert('اتحفظ');
+    return;
+  }
+});
+
+document.addEventListener('change', async e => {
+  const sel = e.target.closest('[data-assign]');
+  if (!sel || !sel.value) return;
+  await API.updateOrder(sel.dataset.assign, { driver_id: sel.value, status: 'assigned', assigned_at: new Date().toISOString() });
+  await paintSup();
+});
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'q') { ui.q = e.target.value; render(); }
+});
+
+async function pressKey(k) {
+  const err = $('#loginErr');
+  if (k === 'del') { pin = pin.slice(0, -1); }
+  else if (k === 'ok') { await submitPin(); return; }
+  else if (pin.length < 4) pin += k;
+  const dots = $$('.pin .dot');
+  dots.forEach((d, i) => d.classList.toggle('on', pin.length > i));
+  if (pin.length === 4) await submitPin();
+}
+
+async function submitPin() {
+  const err = $('#loginErr');
+  if (loginRole === 'supervisor') {
+    if (await API.supervisorByCode(pin)) {
+      session = { role: 'supervisor', id: 'sup', name: 'المشرف' };
+      saveSession(); pin = ''; go('sup'); return;
+    }
+  } else {
+    const d = await API.driverByCode(pin);
+    if (d) { session = { role: 'driver', id: d.id, name: d.name }; saveSession(); pin = ''; go('drv'); return; }
+  }
+  pin = '';
+  $$('.pin .dot').forEach(d => d.classList.remove('on'));
+  if (err) err.textContent = 'الكود مش مظبوط، جرب تاني';
+}
+
+/* ============================================================
+   التشغيل
+   ============================================================ */
+async function boot() {
+  SET = await API.settings();
+  loadCart();
+  try { LAST = JSON.parse(localStorage.getItem('beshry_last_cust') || '{}') || {}; } catch (e) { LAST = {}; }
+  loadSession();
+  if (session && session.role === 'supervisor') route = 'sup';
+  else if (session && session.role === 'driver') route = 'drv';
+  else route = 'home';
+  await render();
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+}
+document.addEventListener('DOMContentLoaded', boot);
