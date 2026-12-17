@@ -21,40 +21,42 @@ let LAST = {};   // آخر بيانات كتبها العميل في الفور�
 
 
 const ICO = {
-  cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2A2 2 0 009.4 17h8.2a2 2 0 002-1.6L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>',
-  bike: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="3"/><circle cx="18.5" cy="17.5" r="3"/><path d="M8.5 17.5h6l-2-6h-4"/><path d="M12.5 11.5L15 6h3"/><path d="M9 6h4"/></svg>',
-  receipt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
-  truck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.6"/><circle cx="17.5" cy="18" r="1.6"/></svg>',
-  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>',
-  note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L20 8l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>',
-  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 018 0v2.5"/></svg>',
-  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>'
+  cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h2.2l2.1 10.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.5L21 8.5H6.1"/><circle cx="10" cy="19.6" r="1.5"/><circle cx="17.6" cy="19.6" r="1.5"/></svg>',
+  bike: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.8" cy="17.2" r="3.1"/><circle cx="18.2" cy="17.2" r="3.1"/><path d="M8.9 17.2h5.6l-2.1-6.1H8.6"/><path d="M12.4 11.1 14.9 6h3.1"/><path d="M9.2 6h3.6"/></svg>',
+  receipt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 3.4h11.6v17.2l-2.9-1.9-2.9 1.9-2.9-1.9-2.9 1.9z"/><path d="M9.1 8.3h5.8M9.1 12h5.8"/></svg>',
+  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="6.2" y="12.4" width="3.4" height="5.2" rx="1"/><rect x="11.6" y="8.4" width="3.4" height="9.2" rx="1"/><rect x="17" y="5.2" width="3.4" height="12.4" rx="1"/></svg>',
+  repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 12a7.4 7.4 0 0 1 12.6-5.3l2.2 2.1"/><path d="M19.4 4.6v4.2h-4.2"/><path d="M19.4 12a7.4 7.4 0 0 1-12.6 5.3l-2.2-2.1"/><path d="M4.6 19.4v-4.2h4.2"/></svg>',
+  truck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 6.8h11.4v9.4H2.8z" rx="1"/><path d="M14.2 10.2h3.9l3.1 3.2v2.8h-7"/><circle cx="6.8" cy="18.4" r="1.6"/><circle cx="17.4" cy="18.4" r="1.6"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.8c0-4.6 6.6-6.4 6.6-11A6.6 6.6 0 0 0 5.4 9.8c0 4.6 6.6 6.4 6.6 11z"/><circle cx="12" cy="9.8" r="2.5"/></svg>',
+  note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 19.6h3.9L19.8 8.1a2.1 2.1 0 0 0-3-3L5.3 16.6z"/><path d="M14.4 6.6 17.4 9.6"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.8" y="10.4" width="14.4" height="9.8" rx="2.6"/><path d="M8.2 10.4V7.9a3.8 3.8 0 0 1 7.6 0v2.5"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.6"/><path d="M19.6 19.6 15.4 15.4"/></svg>'
 };
 
 
 /* رسومات الأقسام — خطوط بسيطة بنفس باليتة العلامة */
 const ART = {
-  'ألبان وأجبان': '<path d="M9 3h6v3l2 4v11H7V10l2-4z"/><path d="M9 3h6"/><path d="M7 12h10"/>',
-  'تلاجات': '<rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M6 9h12"/><path d="M9 5.5v2M9 11.5v3"/><path d="M15 17h.01"/>',
-  'بقالة': '<path d="M6 8h12l-1 13H7L6 8z"/><path d="M9 8V6a3 3 0 016 0v2"/><path d="M9 13h6"/>',
-  'معلبات': '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M6 8h12M6 17h12"/><path d="M10 12h4"/>',
-  'مشروبات': '<path d="M8 3h8l-1 6a5 5 0 01-6 0L8 3z"/><path d="M12 14v7M9 21h6"/>',
-  'لحوم ودواجن': '<path d="M14 3c3 0 5 2 5 5 0 2-1 3-2 4l-6 6-2 3-3-3 3-2 6-6c1-1 1-2 1-2 0-1-1-2-2-2s-2 1-2 2l-2-1c0-2 2-4 4-4z"/>',
-  'ورقيات ومستلزمات منزلية': '<ellipse cx="12" cy="12" rx="5" ry="8"/><ellipse cx="12" cy="12" rx="2" ry="3"/>',
-  'مستلزمات أطفال': '<path d="M10 8h4v3l1 2v7H9v-7l1-2z"/><path d="M12 8V6"/><circle cx="12" cy="4.5" r="1.6"/>',
-  'مياه': '<path d="M10 3h4v3l1 2v13H9V8l1-2z"/><path d="M10 3h4"/><circle cx="12" cy="13" r="1"/><circle cx="12" cy="17" r=".8"/>',
-  'سناكس': '<path d="M7 3h10l1 18H6L7 3z"/><path d="M8 8c2 1 6 1 8 0"/><path d="M10 13l1.5 2M14 13l-1.5 2"/>',
-  'بسكوت وحلويات': '<circle cx="12" cy="12" r="8"/><circle cx="9.5" cy="10" r="1"/><circle cx="14" cy="9.5" r="1"/><circle cx="11" cy="15" r="1"/><circle cx="15" cy="14" r="1"/>',
-  'مخبوزات': '<path d="M4 12c0-3 3-6 8-6s8 3 8 6v6a2 2 0 01-2 2H6a2 2 0 01-2-2v-6z"/><path d="M8 10c1 1 3 1.5 4 1.5S15 11 16 10"/>',
-  'مجمدات': '<path d="M12 2v20M4 7l16 10M20 7L4 17"/><path d="M9 5l3 3 3-3M9 19l3-3 3 3"/>',
-  'منظفات': '<path d="M9 8h6v12H9z"/><path d="M10 8V5h4v3"/><path d="M16 6h4M18 6v4"/><path d="M11 12h2"/>',
-  'عناية شخصية': '<path d="M9 9h6v11H9z"/><path d="M11 9V5h2v4"/><path d="M12 3v2"/><path d="M11 14h2"/>',
-  'سجائر': '<rect x="6" y="6" width="12" height="14" rx="1.5"/><path d="M6 10h12"/><path d="M9 14h6"/>',
-  'خضار وفاكهة': '<path d="M12 8c3-3 7-2 7 2 0 4-4 9-7 9s-7-5-7-9c0-4 4-5 7-2z"/><path d="M12 8V5"/><path d="M12 5c1-2 3-2 4-1"/>'
+  'بقالة': '<path d="M5.8 8.4h12.4l-1 11.2a1.6 1.6 0 0 1-1.6 1.4H8.4a1.6 1.6 0 0 1-1.6-1.4z"/><path d="M9.2 8.4V6.6a2.8 2.8 0 0 1 5.6 0v1.8"/><path d="M9.6 13.2h4.8"/>',
+  'ألبان وأجبان': '<path d="M9.2 3.2h5.6v2.6l2 4.2v10.4a1.4 1.4 0 0 1-1.4 1.4H8.6a1.4 1.4 0 0 1-1.4-1.4V10l2-4.2z"/><path d="M9.2 3.2h5.6"/><path d="M7.2 12.2h9.6"/>',
+  'تلاجات': '<rect x="6.2" y="2.8" width="11.6" height="18.4" rx="2.4"/><path d="M6.2 9.4h11.6"/><path d="M9.2 5.6v2.2M9.2 11.8v2.6"/>',
+  'مخبوزات': '<path d="M4.4 12.4c0-3.4 3.4-6.4 7.6-6.4s7.6 3 7.6 6.4v5.8a1.8 1.8 0 0 1-1.8 1.8H6.2a1.8 1.8 0 0 1-1.8-1.8z"/><path d="M8.4 10.4c1.2 1 2.6 1.4 3.6 1.4s2.4-.4 3.6-1.4"/>',
+  'مجمدات': '<path d="M12 3v18"/><path d="M4.2 7.5 19.8 16.5"/><path d="M19.8 7.5 4.2 16.5"/><path d="M9.4 5.6 12 8.2l2.6-2.6M9.4 18.4 12 15.8l2.6 2.6"/>',
+  'لحوم ودواجن': '<ellipse cx="14.2" cy="9.4" rx="4.1" ry="5" transform="rotate(-38 14.2 9.4)"/><path d="M10.9 13.1 6.9 17.1"/><circle cx="5.9" cy="18.1" r="1.7"/><circle cx="7.9" cy="20.1" r="1.7"/>',
+  'خضار وفاكهة': '<path d="M12 8.2c2.9-3 6.8-2 6.8 2 0 4-3.9 8.6-6.8 8.6S5.2 14.2 5.2 10.2c0-4 3.9-5 6.8-2z"/><path d="M12 8.2V5.2"/><path d="M12 5.2c1-1.9 3-1.9 4-1"/>',
+  'مشروبات': '<path d="M8.2 3.4h7.6l-1 5.6a4.6 4.6 0 0 1-5.6 0z"/><path d="M12 13.4v7"/><path d="M9.4 20.4h5.2"/>',
+  'مياه': '<path d="M10 3.2h4v2.4l1.2 2.2v11.6a1.6 1.6 0 0 1-1.6 1.6h-3.2a1.6 1.6 0 0 1-1.6-1.6V7.8L10 5.6z"/><path d="M10 3.2h4"/><circle cx="12" cy="13.6" r="1"/>',
+  'سناكس': '<path d="M7.6 5.6 9 3.4l1.6 2 1.4-2 1.4 2 1.6-2 1.4 2.2-1.2 14.4a1.5 1.5 0 0 1-1.5 1.3H9.3a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9.4 11.6c1.7.9 3.5.9 5.2 0"/><path d="M10.6 15.4h2.8"/>',
+  'بسكوت وحلويات': '<circle cx="12" cy="12" r="7.6"/><circle cx="9.6" cy="10" r=".9"/><circle cx="14" cy="9.6" r=".9"/><circle cx="11" cy="14.6" r=".9"/><circle cx="14.8" cy="14" r=".9"/>',
+  'منظفات': '<path d="M9.2 8.4h5.6v11.2a1.4 1.4 0 0 1-1.4 1.4h-2.8a1.4 1.4 0 0 1-1.4-1.4z"/><path d="M10.4 8.4V5.2h3.2v3.2"/><path d="M15.8 6.4h4.2"/><path d="M18 6.4v3.2"/><path d="M11 12.4h2"/>',
+  'عناية شخصية': '<path d="M9.6 10.4h4.8v8.2a1.6 1.6 0 0 1-1.6 1.6h-1.6a1.6 1.6 0 0 1-1.6-1.6z"/><path d="M10.8 10.4V7.6h2.4v2.8"/><path d="M12 7.6V5.2h3.2"/><path d="M15.2 5.2v2"/>',
+  'ورقيات ومستلزمات منزلية': '<ellipse cx="12" cy="12" rx="4.8" ry="7.8"/><ellipse cx="12" cy="12" rx="1.9" ry="2.9"/>',
+  'مستلزمات أطفال': '<path d="M10 8.4h4v2.8l1 2v6.4a1.4 1.4 0 0 1-1.4 1.4h-3.2a1.4 1.4 0 0 1-1.4-1.4v-6.4l1-2z"/><path d="M12 8.4V6.6"/><circle cx="12" cy="4.8" r="1.6"/>',
+  'معلبات': '<rect x="6.4" y="4.2" width="11.2" height="15.6" rx="2.2"/><path d="M6.4 8.2h11.2M6.4 15.8h11.2"/><path d="M10.4 12h3.2"/>',
+  'سجائر': '<rect x="4.6" y="12.4" width="14.8" height="4.6" rx="2.3"/><rect x="7.2" y="7.2" width="9.6" height="4.6" rx="2.3"/><path d="M16.4 4.2c1.4.6 1.4 2 0 2.6"/>'
 };
 function catArt(cat) {
   const body = ART[cat] || ART['بقالة'];
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
 }
 
 /* ===== صور الأصناف: images/products/p-<id>.webp — ولو الملف مش موجود بترجع الرسمة ===== */
@@ -68,6 +70,10 @@ function imgSrc(p) {
 document.addEventListener('error', e => {
   const el = e.target;
   if (el && el.tagName === 'IMG' && el.classList && el.classList.contains('pimg-i')) el.remove();
+}, true);
+document.addEventListener('load', e => {
+  const el = e.target;
+  if (el && el.tagName === 'IMG' && el.classList && el.classList.contains('pimg-i')) el.classList.add('in');
 }, true);
 
 function normAr(t) {
@@ -96,7 +102,7 @@ function againCard(prods) {
   live.forEach(i => { const p = prods.find(x => x.id === i.pid); tot += p.price * i.qty; n += i.qty; });
   tot = Math.round(tot * 100) / 100;
   return `<div class="again">
-    <div class="ag-t"><b>اطلب تاني</b><span>${qty(n)} صنف — ${money(tot)} ج.م</span></div>
+    <div class="ag-t"><b><span class="ag-ico">${ICO.repeat}</span>اطلب تاني</b><span>${qty(n)} صنف — ${money(tot)} ج.م</span></div>
     <button class="btn primary sm" data-again="1">حطهم في السلة</button>
   </div>`;
 }
@@ -436,10 +442,10 @@ function screenSup() {
       <button class="link" data-logout="1">خروج</button>
     </div>
     <div class="tabs">
-      <button class="tab ${ui.supTab === 'orders' ? 'on' : ''}" data-tab="orders">الطلبات</button>
-      <button class="tab ${ui.supTab === 'drivers' ? 'on' : ''}" data-tab="drivers">الطيارين</button>
-      <button class="tab ${ui.supTab === 'reports' ? 'on' : ''}" data-tab="reports">التقارير</button>
-      <button class="tab ${ui.supTab === 'store' ? 'on' : ''}" data-tab="store">المتجر</button>
+      <button class="tab ${ui.supTab === 'orders' ? 'on' : ''}" data-tab="orders"><span class="t-ico">${ICO.receipt}</span>الطلبات</button>
+      <button class="tab ${ui.supTab === 'drivers' ? 'on' : ''}" data-tab="drivers"><span class="t-ico">${ICO.bike}</span>الطيارين</button>
+      <button class="tab ${ui.supTab === 'reports' ? 'on' : ''}" data-tab="reports"><span class="t-ico">${ICO.chart}</span>التقارير</button>
+      <button class="tab ${ui.supTab === 'store' ? 'on' : ''}" data-tab="store"><span class="t-ico">${ICO.cart}</span>المتجر</button>
     </div>
     <div id="supBody"></div>
   </div>`;
@@ -585,6 +591,12 @@ async function paintSup() {
           <button class="btn sm ${p.active ? 'ghost' : 'primary'}" data-toggleprod="${p.id}">${p.active ? 'اخفيه' : 'شغّله'}</button>
         </div>`).join('')}
       </div>
+      <p class="tiny">عدّل السعر واكتب حفظ — العميل هيشوف السعر الجديد على طول. أي تعديل بيتسجل تحت باسم الصنف والسعر القديم والجديد والوقت.</p>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <h3 class="h3">آخر تعديلات الأسعار</h3>
+      ${(await API.priceLog()).length ? (await API.priceLog()).map(c => `<div class="rl"><span>${esc(c.name)}<i>${timeAgo(c.at)}</i></span><b>من ${money(c.old_price)} لـ ${money(c.new_price)} ج.م</b></div>`).join('') : '<p class="tiny" style="margin:0">مفيش تعديلات لسه.</p>'}
     </div>`;
 }
 
@@ -717,6 +729,8 @@ function addToCart(pid) {
   else cart.push({ pid: p.id, name: p.name, price: p.price, unit: p.unit, qty: 1 });
   saveCart();
   render();
+  const box = document.querySelector('.step span');
+  if (box) { box.classList.add('bump'); setTimeout(() => box.classList.remove('bump'), 240); }
 }
 function decFromCart(pid) {
   const it = cart.find(i => i.pid === pid);

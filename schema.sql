@@ -116,6 +116,19 @@ create policy products_public_read on products for select using (active);
 -- عمود صورة الصنف: بيتضاف على الجداول الموجودة كمان، مش بس الجديدة
 alter table products add column if not exists img text;
 
+-- سجل تعديلات الأسعار: مين عدّل وإمتى وقد إيه
+create table if not exists price_changes (
+  id         bigserial primary key,
+  product_id uuid references products(id) on delete cascade,
+  name       text not null,
+  old_price  numeric(10,2),
+  new_price  numeric(10,2) not null,
+  by_role    text not null default 'supervisor',
+  at         timestamptz not null default now()
+);
+create index if not exists price_changes_at_idx on price_changes (at desc);
+alter table price_changes enable row level security;
+
 -- لا سياسات كتابة لأي جدول: كل الكتابة عبر الدوال تحت (SECURITY DEFINER).
 
 
@@ -458,7 +471,7 @@ end $$;
 -- ---------- المشرف: المنتجات والإعدادات والطيارين ----------
 create or replace function supervisor_upsert_product(p_token text, p jsonb)
 returns json language plpgsql security definer set search_path = public, extensions as $$
-declare s sessions; pid uuid;
+declare s sessions; pid uuid; v_old numeric(10,2); v_name text;
 begin
   s := _sess(p_token, 'supervisor');
   pid := nullif(p->>'id','')::uuid;
@@ -469,6 +482,7 @@ begin
             coalesce((p->>'active')::boolean,true), nullif(p->>'img',''))
     returning id into pid;
   else
+    select price, name into v_old, v_name from products where id = pid;
     update products set name = coalesce(p->>'name', name),
                         price = coalesce((p->>'price')::numeric, price),
                         unit = coalesce(p->>'unit', unit),
@@ -477,6 +491,10 @@ begin
                         active = coalesce((p->>'active')::boolean, active),
                         img = coalesce(nullif(p->>'img',''), img)
      where id = pid;
+    if v_old is not null and (p->>'price') is not null and (p->>'price')::numeric <> v_old then
+      insert into price_changes (product_id, name, old_price, new_price, by_role)
+      values (pid, coalesce(v_name, p->>'name'), v_old, (p->>'price')::numeric, 'supervisor');
+    end if;
   end if;
   return json_build_object('id', pid);
 end $$;
@@ -680,3 +698,18 @@ revoke all on function supervisor_products(text) from public;
 revoke all on function supervisor_change_code(text, text, text) from public;
 grant execute on function supervisor_products(text) to anon, authenticated;
 grant execute on function supervisor_change_code(text, text, text) to anon, authenticated;
+
+-- آخر تعديلات الأسعار (للمشرف بس)
+create or replace function supervisor_price_log(p_token text)
+returns json language plpgsql security definer set search_path = public, extensions as $$
+declare s sessions;
+begin
+  s := _sess(p_token, 'supervisor');
+  return coalesce((
+    select json_agg(json_build_object('name', name, 'old_price', old_price,
+                                      'new_price', new_price, 'at', at) order by at desc)
+    from (select name, old_price, new_price, at from price_changes order by at desc limit 20) x
+  ), '[]'::json);
+end $$;
+revoke all on function supervisor_price_log(text) from public;
+grant execute on function supervisor_price_log(text) to anon, authenticated;

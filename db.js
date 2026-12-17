@@ -55,6 +55,7 @@ function dbLoad() {
     let parsed = null;
     try { parsed = JSON.parse(raw); } catch (e) { throw new Error('storage-corrupt'); }
     if (!parsed || !Array.isArray(parsed.products)) throw new Error('storage-corrupt');
+    if (!Array.isArray(parsed.price_changes)) parsed.price_changes = [];
     DB = parsed;
     return DB;
   }
@@ -188,6 +189,10 @@ const SB = {
     } catch (e) { console.warn('beshry: supabase products unavailable, using the local catalogue'); }
     return null;
   },
+  async priceLog() {
+    try { return (await sbRpc('supervisor_price_log', { p_token: sbToken() })) || []; }
+    catch (e) { return []; }
+  },
   async updateProduct(id, patch) { if (SB_ON) return SB.updateProduct(id, patch);
     await sbRpc('supervisor_upsert_product', { p_token: sbToken(), p: Object.assign({ id: id }, patch) });
     const all = await SB.allProducts();
@@ -302,8 +307,23 @@ const API = {
   async updateProduct(id, patch) {
     const d = dbLoad();
     const p = d.products.find(x => x.id === id);
-    if (p) { Object.assign(p, patch); dbSave(); }
+    if (p) {
+      const oldPrice = p.price;
+      Object.assign(p, patch);
+      if (patch && patch.price != null && Number(patch.price) !== Number(oldPrice)) {
+        if (!Array.isArray(d.price_changes)) d.price_changes = [];
+        d.price_changes.unshift({ name: p.name, old_price: Number(oldPrice), new_price: Number(p.price), at: new Date().toISOString() });
+        d.price_changes = d.price_changes.slice(0, 200);
+      }
+      dbSave();
+    }
     return p;
+  },
+
+  async priceLog() {
+    if (SB_ON) return SB.priceLog();
+    const d = dbLoad();
+    return (d.price_changes || []).slice(0, 20);
   },
   async addProduct(row) {
     const d = dbLoad();
