@@ -432,7 +432,7 @@ document.addEventListener('click', async e => {
     go(goEl.dataset.go);
     return;
   }
-  if (t.closest('[data-logout]')) { session = null; saveSession(); go('home'); return; }
+  if (t.closest('[data-logout]')) { session = null; saveSession(); ui.supTab = 'orders'; ui.filter = 'all'; go('home'); return; }
   if (t.closest('[data-cart]')) { openCart(); return; }
   if (t.closest('[data-cart-close]')) { closeCart(); return; }
   const inc = t.closest('[data-inc]'), dec = t.closest('[data-dec]');
@@ -548,6 +548,7 @@ async function submitPin() {
   if (loginRole === 'supervisor') {
     if (await API.supervisorByCode(pin)) {
       session = { role: 'supervisor', id: 'sup', name: 'المشرف' };
+      ui.supTab = 'orders'; ui.filter = 'all';
       saveSession(); pin = ''; go('sup'); return;
     }
   } else {
