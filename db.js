@@ -16,7 +16,7 @@ const SEED_PRODUCTS = [{"name": "المزاج أرز أبيض مصري - 1 كج�
 
 /* مفيش طيارين جاهزين — المشرف هو اللي بيضيفهم */
 const SEED_DRIVERS = [
-  { id: 'drv-1', name: 'محمد', phone: '01220668043', code_hash: '', must_change: true, active: true }
+  { id: 'drv-1', name: 'محمد', phone: '', code_hash: '', must_change: true, active: true }
 ];
 
 const SEED_SETTINGS = {
@@ -24,7 +24,6 @@ const SEED_SETTINGS = {
   shop_phone: '01501512001',
   supervisor_name: 'جميل',
   supervisor_phone: '01501512001',
-  supervisor_email: 'Fwzym1969@gmail.com',
   supervisor_code_hash: '',
   supervisor_recovery_hash: '',
   free_delivery: 'on',
@@ -49,21 +48,34 @@ function freshDB() {
 let DB = null;
 function dbLoad() {
   if (DB) return DB;
-  try {
-    const raw = localStorage.getItem(DB_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.products) && parsed.products.length) { DB = parsed; return DB; }
-    }
-  } catch (e) { /* fall through to a fresh seed */ }
+  let raw = null;
+  try { raw = localStorage.getItem(DB_KEY); }
+  catch (e) { throw new Error('storage-unavailable'); }
+  if (raw) {
+    let parsed = null;
+    try { parsed = JSON.parse(raw); } catch (e) { throw new Error('storage-corrupt'); }
+    if (!parsed || !Array.isArray(parsed.products)) throw new Error('storage-corrupt');
+    DB = parsed;
+    return DB;
+  }
   DB = freshDB();
-  dbSave();
+  if (!dbSave()) { DB = null; throw new Error('storage-write-failed'); }
   return DB;
 }
-function dbSave() { try { localStorage.setItem(DB_KEY, JSON.stringify(DB)); } catch (e) {} }
+function dbSave() {
+  if (!DB) return false;
+  try {
+    localStorage.setItem(DB_KEY, JSON.stringify(DB));
+    return true;
+  } catch (e) {
+    console.error('dbSave failed:', e && e.message);
+    return false;
+  }
+}
 
 /* ---------- الواجهة اللي التطبيق بيتكلم بيها (تتبدل بسوبابيز بعدين) ---------- */
 const API = {
+  async exportJSON() { return JSON.stringify(dbLoad(), null, 1); },
   async settings() { return Object.assign({}, dbLoad().settings); },
   async saveSettings(patch) { const d = dbLoad(); Object.assign(d.settings, patch); dbSave(); return d.settings; },
 
@@ -99,6 +111,13 @@ const API = {
   async driverByCode(code) {
     const h = hashCode4(code);
     return dbLoad().drivers.find(d => d.active && d.code_hash && d.code_hash === h) || null;
+  },
+  async setDriverPhone(id, phone) {
+    const d = dbLoad();
+    const drv = d.drivers.find(v => v.id === id);
+    if (!drv) return null;
+    drv.phone = String(phone || '').replace(/\D/g, '');
+    dbSave(); return drv;
   },
   async driverCodeHashes() { return dbLoad().drivers.map(d => d.code_hash).filter(Boolean); },
   async setDriverTempCode(id, code) {
@@ -137,11 +156,15 @@ const API = {
       accepted_at: null,
       delivered_at: null
     }, order);
+    const itemRows = items.map((it, i) => Object.assign({ id: row.id + '-i' + i, order_id: row.id }, it));
     d.orders.push(row);
-    items.forEach((it, i) => d.order_items.push(Object.assign({
-      id: row.id + '-i' + i, order_id: row.id
-    }, it)));
-    dbSave();
+    itemRows.forEach(r => d.order_items.push(r));
+    if (!dbSave()) {
+      d.orders = d.orders.filter(o => o.id !== row.id);
+      d.order_items = d.order_items.filter(i => i.order_id !== row.id);
+      d.counter = (d.counter || 1001) - 1;
+      throw new Error('save-failed');
+    }
     return row;
   },
 

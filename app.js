@@ -14,6 +14,7 @@ let pin = '';
 let loginMode = 'pin';
 let shownRecovery = '';
 let pendingDriver = null;
+let waBlocked = false;
 let ui = { cat: 'الكل', q: '', filter: 'all', supTab: 'orders' };
 let lastOrderId = null;
 let LAST = {};   // آخر بيانات كتبها العميل في الفورم، عشان الفورم يفتكرها — مش حساب ولا تسجيل دخول
@@ -64,20 +65,105 @@ function normAr(t) {
 
 function saveCart() { try { localStorage.setItem('beshry_cart', JSON.stringify(cart)); } catch (e) {} }
 function loadCart() { try { const r = localStorage.getItem('beshry_cart'); if (r) cart = JSON.parse(r) || []; } catch (e) { cart = []; } }
-function saveSession() { try { localStorage.setItem('beshry_session', JSON.stringify(session)); } catch (e) {} }
+function saveSession() {
+  try {
+    if (session) localStorage.setItem('beshry_session', JSON.stringify(session));
+    else localStorage.removeItem('beshry_session');
+  } catch (e) { console.error('saveSession failed', e && e.message); }
+}
 function loadSession() { try { const r = localStorage.getItem('beshry_session'); if (r) session = JSON.parse(r); } catch (e) { session = null; } }
+
+/* الجلسة مربوطة ببصمة الكود + وقت الإصدار. أي جلسة مكتوبة بالإيد أو قديمة بتترفض. */
+const SESSION_HOURS = 12;
+async function sha256hex(s) {
+  if (!(window.crypto && window.crypto.subtle)) return null;
+  try {
+    const buf = new TextEncoder().encode(s);
+    const dig = await crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(dig)).map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch (e) { return null; }
+}
+async function startSession(role, id, name, secret) {
+  const issued = Date.now();
+  const sig = await sha256hex([secret, role, id, issued].join('|'));
+  if (!sig) return false;
+  session = { role: role, id: id, name: name, issued: issued, sig: sig };
+  saveSession();
+  return true;
+}
+async function verifySession() {
+  if (!session || !session.sig || !session.issued) return false;
+  if (Date.now() - session.issued > SESSION_HOURS * 3600 * 1000) return false;
+  let secret = null;
+  if (session.role === 'supervisor') {
+    secret = SET && SET.supervisor_code_hash;
+  } else if (session.role === 'driver') {
+    const d = await API.driver(session.id);
+    if (!d || !d.active || !d.code_hash) return false;
+    secret = d.code_hash;
+  }
+  if (!secret) return false;
+  const sig = await sha256hex([secret, session.role, session.id, session.issued].join('|'));
+  return !!sig && sig === session.sig;
+}
+function clearSession() { session = null; saveSession(); }
 function cartCount() { return cart.reduce((a, i) => a + i.qty, 0); }
 function cartTotal() { return Math.round(cart.reduce((a, i) => a + i.price * i.qty, 0) * 100) / 100; }
 
 function go(r) { route = r; render(); window.scrollTo(0, 0); }
 
+function storageError(e) {
+  const code = (e && e.message) || 'storage-error';
+  const map = {
+    'storage-corrupt': 'البيانات المحفوظة على الجهاز ده تالفة. مش بنمسحها لوحدنا عشان منضيّعش طلبات.',
+    'storage-unavailable': 'المتصفح مش بيسمح بالحفظ على الجهاز ده (وضع تصفح خاص مثلاً).',
+    'storage-write-failed': 'الجهاز رفض يحفظ البيانات — يمكن المساحة كاملة.'
+  };
+  document.getElementById('app').innerHTML =
+    '<div class="wrap narrow"><div class="card" style="margin-top:20px">' +
+    '<h1 class="q">مش قادرين نفتح البيانات</h1>' +
+    '<p class="sub">' + esc(map[code] || 'حصلت مشكلة في تخزين الجهاز.') + '</p>' +
+    '<p class="tiny">كود المشكلة: ' + esc(code) + '</p>' +
+    '<button class="btn primary wide" id="errExport" style="margin-top:12px">حاول تصدير نسخة JSON</button>' +
+    '<button class="btn wide" id="errReload" style="margin-top:10px">إعادة تحميل</button>' +
+    '</div></div>';
+  const ex = document.getElementById('errExport');
+  if (ex) ex.onclick = async function () {
+    try {
+      const raw = localStorage.getItem('beshry_app_v4') || '';
+      if (!raw) { toast('مفيش بيانات محفوظة تتصدّر'); return; }
+      const blob = new Blob([raw], { type: 'application/json' });
+      const a2 = document.createElement('a');
+      a2.href = URL.createObjectURL(blob);
+      a2.download = 'beshry-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      a2.click();
+    } catch (err) { toast('التصدير فشل'); }
+  };
+  const rl = document.getElementById('errReload');
+  if (rl) rl.onclick = function () { location.reload(); };
+}
+
 /* ============================================================
    الشاشات
    ============================================================ */
+function toast(msg, kind) {
+  let box = document.getElementById('toastBox');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'toastBox';
+    document.body.appendChild(box);
+  }
+  const el = document.createElement('div');
+  el.className = 'toast' + (kind === 'err' ? ' err' : '');
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 3600);
+}
+
 function freeBanner() {
   if (SET.free_delivery !== 'on') return '';
   const until = SET.free_delivery_until ? new Date(SET.free_delivery_until + 'T23:59:59') : null;
-  const d = until ? until.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }) : '';
+  const d = until ? until.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' }) : '';
   return `<div class="free-banner"><span class="fb-ico">${ICO.truck}</span><div><b>${esc(SET.free_delivery_note || 'التوصيل مجاني')}</b>${d ? '<span>لحد ' + d + '</span>' : ''}</div></div>`;
 }
 
@@ -274,6 +360,7 @@ function screenTrack(order) {
     </div>
     <div class="card" style="margin-top:12px"><div class="lrow2"><b>رقم طلبك</b><span class="code">${esc(order.code)}</span></div>
       <p class="tiny" style="margin:8px 0 0">احتفظ بالرقم ده — المحل بيعرفه بيه. مش محتاج تسجل دخول ولا تعمل حساب.</p></div>
+    ${waBlocked ? '<div class="card" style="margin-top:12px;border-color:#e0b341"><b>واتساب مفتحش لوحده</b><p class="tiny" style="margin:6px 0 0">المتصفح منع الفتح التلقائي. اضغط الزرار الأسود تحت عشان تبعت الطلب للمحل.</p></div>' : ''}
     <a class="btn primary wide" style="margin-top:12px;display:block;text-align:center;text-decoration:none" href="${waLink(order, order.items)}" target="_blank" rel="noopener">ابعت الطلب على واتساب المحل</a>
     <button class="btn wide" style="margin-top:10px" data-go="cust">اطلب تاني</button>
   </div>`;
@@ -373,7 +460,8 @@ async function paintSup() {
       </div>
       <div class="list" style="margin-top:12px">
         ${(await API.allDrivers()).map(d => `<div class="card lrow2">
-          <div><b>${esc(d.name)}</b><span dir="ltr">${esc(d.phone)}</span></div>
+          <div><b>${esc(d.name)}</b>${d.phone ? `<span dir="ltr">${esc(d.phone)}</span>` : `<span class="tiny">مفيش رقم لسه</span>`}</div>
+          ${d.phone ? '' : `<input class="pinput" inputmode="tel" placeholder="رقم الطيار" data-drv-phone-input="${d.id}"><button class="btn sm" data-drv-phone="${d.id}">احفظ الرقم</button>`}
           ${d.code_hash ? '<span class="code">الكود متعيّن</span>' : `<button class="btn sm" data-drv-code="${d.id}">كود مؤقت</button>`}
           <button class="btn sm ${d.active ? '' : 'primary'}" data-drv-toggle="${d.id}">${d.active ? 'وقفه' : 'شغّله'}</button>
         </div>`).join('')}
@@ -400,7 +488,6 @@ async function paintSup() {
       <h3 class="h3">حساب المشرف</h3>
       <div class="lrow"><span>الاسم</span><b>${esc(SET.supervisor_name || 'جميل')}</b></div>
       <div class="lrow"><span>التليفون</span><b>${esc(SET.supervisor_phone || SET.shop_phone || '')}</b></div>
-      <div class="lrow"><span>الإيميل</span><b>${esc(SET.supervisor_email || '')}</b></div>
       <p class="tiny" style="margin:8px 0 0">حساب واحد ثابت — الدخول بكود 4 أرقام، وهو الوحيد اللي يقدر يغيّره.</p>
     </div>
 
@@ -413,6 +500,8 @@ async function paintSup() {
       <div class="lrow" style="margin-top:10px"><span>كود الدخول</span><b>${SET.supervisor_code_hash ? 'محدد' : 'لسه ما اتحددش'}</b></div>
       <button class="btn" id="codeChange" style="margin-top:10px">تغيير كودي</button>
       <button class="btn primary" id="shopSave" style="margin-top:12px">حفظ بيانات المحل</button>
+      <button class="btn" id="backupBtn" style="margin-top:10px">تصدير نسخة احتياطية</button>
+      <p class="tiny" style="margin:8px 0 0">النسخة بتنزل ملف JSON على الجهاز. خدها قبل أي تحديث مهم.</p>
     </div>
 
     <div class="card" style="margin-top:12px">
@@ -427,7 +516,7 @@ async function paintSup() {
       <div class="plist" style="margin-top:14px">
         ${prods.map(p => `<div class="prow2 ${p.active ? '' : 'off'}">
           <span class="pn">${esc(p.name)}</span>
-          <input class="pinput" type="number" step="0.5" inputmode="decimal" value="${p.price}" data-price="${p.id}">
+          <input class="pinput" type="number" step="0.5" inputmode="decimal" value="${esc(String(p.price))}" data-price="${esc(p.id)}">
           <button class="btn sm" data-saveprod="${p.id}">حفظ</button>
           <button class="btn sm ${p.active ? 'ghost' : 'primary'}" data-toggleprod="${p.id}">${p.active ? 'اخفيه' : 'شغّله'}</button>
         </div>`).join('')}
@@ -516,26 +605,36 @@ async function placeOrder() {
   const addr = ($('#cAddr') || {}).value || '';
   const note = ($('#cNote') || {}).value || '';
   if (!cart.length) return;
-  if (!name.trim()) { alert('اكتب اسمك'); return; }
+  if (!name.trim()) { toast('اكتب اسمك'); return; }
   const ph = phone.replace(/\D/g, '');
-  if (ph.length < 10) { alert('اكتب رقم تليفون صح'); return; }
-  if (!addr.trim()) { alert('اكتب العنوان'); return; }
+  if (ph.length < 10) { toast('اكتب رقم تليفون صح'); return; }
+  if (!addr.trim()) { toast('اكتب العنوان'); return; }
   const items = cart.map(i => ({
     product_id: i.pid, name: i.name, price: i.price, qty: i.qty, unit: i.unit,
     line_total: Math.round(i.price * i.qty * 100) / 100
   }));
-  const order = await API.createOrder({
-    customer_name: name.trim(),
-    customer_phone: ph,
-    address: addr.trim(),
-    note: note.trim(),
-    total: cartTotal(),
-    delivery_free: SET.free_delivery === 'on'
-  }, items);
-  try { localStorage.setItem('beshry_last_cust', JSON.stringify({ name: name.trim(), phone: ph, address: addr.trim() })); } catch (e) {}
+  let order = null;
+  try {
+    order = await API.createOrder({
+      customer_name: name.trim(),
+      customer_phone: ph,
+      address: addr.trim(),
+      note: note.trim(),
+      total: cartTotal(),
+      delivery_free: SET.free_delivery === 'on'
+    }, items);
+  } catch (e) {
+    toast(e && e.message === 'save-failed'
+      ? 'الطلب مااتحفظش على الجهاز. جرّب تاني — لو كرر، التخزين ممتلئ.'
+      : 'حصلت مشكلة والطلب مااتحفظش. جرّب تاني.');
+    return;
+  }
+  try { localStorage.removeItem('beshry_last_cust'); } catch (e) {}
   cart = []; saveCart(); closeCart();
   lastOrderId = order.id;
-  try { window.open(waLink(order, items), '_blank'); } catch (e) {}
+  let waOpened = false;
+  try { const w = window.open(waLink(order, items), '_blank'); waOpened = !!w; } catch (e) { waOpened = false; }
+  waBlocked = !waOpened;
   go('track');
 }
 
@@ -568,7 +667,7 @@ document.addEventListener('click', async e => {
     go(goEl.dataset.go);
     return;
   }
-  if (t.closest('[data-logout]')) { session = null; saveSession(); ui.supTab = 'orders'; ui.filter = 'all'; go('cust'); return; }
+  if (t.closest('[data-logout]')) { clearSession(); ui.supTab = 'orders'; ui.filter = 'all'; go('cust'); return; }
   if (t.closest('[data-cart]')) { openCart(); return; }
   if (t.closest('[data-cart-close]')) { closeCart(); return; }
   const inc = t.closest('[data-inc]'), dec = t.closest('[data-dec]');
@@ -602,7 +701,7 @@ document.addEventListener('click', async e => {
   }
   if (t.id === 'recCopy') {
     try { await navigator.clipboard.writeText(prettyRecovery(shownRecovery)); $('#recCopy').textContent = 'اتنسخ'; }
-    catch (e) { alert('انسخه بإيدك: ' + prettyRecovery(shownRecovery)); }
+    catch (e) { toast('انسخه بإيدك: ' + prettyRecovery(shownRecovery)); }
     return;
   }
   if (t.id === 'recOk') {
@@ -618,8 +717,9 @@ document.addEventListener('click', async e => {
     if (loginMode === 'drvchange') {
       if (!pendingDriver) { loginMode = 'pin'; render(); return; }
       await API.setDriverCode(pendingDriver.id, c1);
-      session = { role: 'driver', id: pendingDriver.id, name: pendingDriver.name };
-      pendingDriver = null; saveSession(); pin = ''; loginMode = 'pin'; go('drv');
+      const drvRow = await API.driver(pendingDriver.id);
+      await startSession('driver', pendingDriver.id, pendingDriver.name, (drvRow && drvRow.code_hash) || '');
+      pendingDriver = null; pin = ''; loginMode = 'pin'; go('drv');
       return;
     }
     await API.setSupervisorCode(c1);
@@ -629,7 +729,30 @@ document.addEventListener('click', async e => {
     loginMode = 'showrec'; render();
     return;
   }
+  if (t.id === 'backupBtn') {
+    try {
+      const raw = await API.exportJSON();
+      const blob = new Blob([raw], { type: 'application/json' });
+      const el = document.createElement('a');
+      el.href = URL.createObjectURL(blob);
+      el.download = 'beshry-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      el.click();
+      toast('النسخة نزلت');
+    } catch (e) { toast('التصدير فشل'); }
+    return;
+  }
   if (t.id === 'codeChange') { pin = ''; loginMode = 'change'; go('login'); return; }
+  const drvPhoneBtn = t.closest('[data-drv-phone]');
+  if (drvPhoneBtn) {
+    const id = drvPhoneBtn.dataset.drvPhone;
+    const inp = document.querySelector('[data-drv-phone-input="' + id + '"]');
+    const ph = ((inp && inp.value) || '').replace(/\D/g, '');
+    if (ph.length < 10) { toast('رقم الطيار لازم 10 أرقام على الأقل'); return; }
+    await API.setDriverPhone(id, ph);
+    toast('رقم الطيار اتحفظ');
+    await paintSup();
+    return;
+  }
   const drvCodeBtn = t.closest('[data-drv-code]');
   if (drvCodeBtn) {
     const hashes = (await API.driverCodeHashes()).filter(Boolean).concat([SET.supervisor_code_hash].filter(Boolean));
@@ -638,24 +761,28 @@ document.addEventListener('click', async e => {
       const c = String(Math.floor(1000 + Math.random() * 9000));
       if (!codeProblem(c, hashes)) { code = c; break; }
     }
-    if (!code) { alert('مش عارف أولّد كود، جرب تاني'); return; }
+    if (!code) { toast('مش عارف أولّد كود، جرب تاني'); return; }
     await API.setDriverTempCode(drvCodeBtn.dataset.drvCode, code);
-    alert('الكود المؤقت: ' + code + '\nقوله للطيار — أول دخول هيطلب منه يغيّره.');
+    toast('الكود المؤقت: ' + code + ' — قوله للطيار، أول دخول هيطلب منه يغيّره.');
     await paintSup();
     return;
   }
   if (t.id === 'dAdd') {
     const nm = ($('#dName').value || '').trim(), ph = ($('#dPhone').value || '').replace(/\D/g, ''), cd = ($('#dCode').value || '').trim();
-    if (!nm || ph.length < 10) { alert('اكتب اسم الطيار وتليفونه'); return; }
+    if (!nm || ph.length < 10) { toast('اكتب اسم الطيار وتليفونه'); return; }
     const hashes = (await API.driverCodeHashes()).concat([SET.supervisor_code_hash].filter(Boolean));
     const bad = codeProblem(cd, hashes);
-    if (bad) { alert(bad); return; }
+    if (bad) { toast(bad); return; }
     await API.addDriver({ name: nm, phone: ph, code: cd });
     await paintSup();
-    alert('الطيار اتضاف. الكود المؤقت: ' + cd + ' — قوله للطيار، وأول دخول هيطلب منه يغيّره.');
+    toast('الطيار اتضاف. الكود المؤقت: ' + cd + ' — قوله للطيار، وأول دخول هيطلب منه يغيّره.');
     return;
   }
   const tog = t.closest('[data-drv-toggle]');
+  if (tog) {
+    const willStop = tog.textContent.indexOf('وقفه') > -1;
+    if (willStop && !confirm('توقف الطيار؟ مش هيقدر يدخل بكوده لحد ما تشغّله تاني.')) return;
+  }
   if (tog) {
     const id = tog.dataset.drvToggle;
     const all = await API.allDrivers();
@@ -669,7 +796,7 @@ document.addEventListener('click', async e => {
     const id = saveProd.dataset.saveprod;
     const inp = document.querySelector('[data-price="' + id + '"]');
     const v = parseFloat(inp.value);
-    if (!(v >= 0)) { alert('اكتب سعر صح'); return; }
+    if (!(v >= 0)) { toast('اكتب سعر صح'); return; }
     await API.updateProduct(id, { price: Math.round(v * 100) / 100 });
     await paintSup();
     return;
@@ -688,7 +815,7 @@ document.addEventListener('click', async e => {
     const pr = parseFloat(($('#pPrice').value || '').replace(',', '.'));
     const un = ($('#pUnit').value || '').trim() || 'قطعة';
     const ct = ($('#pCat').value || '').trim() || 'بقالة';
-    if (!nm || !(pr >= 0)) { alert('اكتب اسم الصنف والسعر'); return; }
+    if (!nm || !(pr >= 0)) { toast('اكتب اسم الصنف والسعر'); return; }
     await API.addProduct({ name: nm, price: Math.round(pr * 100) / 100, unit: un, cat: ct });
     await paintSup();
     return;
@@ -699,14 +826,14 @@ document.addEventListener('click', async e => {
       shop_phone: ($('#setPhone').value || '').replace(/\D/g, '')
     });
     await paintSup();
-    alert('اتحفظ');
+    toast('اتحفظ');
     return;
   }
   if (t.id === 'freeSave') {
     const on = $('#freeOn').checked ? 'on' : 'off';
     SET = await API.saveSettings({ free_delivery: on, free_delivery_until: $('#freeUntil').value, free_delivery_note: $('#freeNote').value });
     await paintSup();
-    alert('اتحفظ');
+    toast('اتحفظ');
     return;
   }
 });
@@ -735,14 +862,15 @@ async function pressKey(k) {
 async function submitPin() {
   const err = $('#loginErr');
   if (await API.supervisorByCode(pin)) {
-    session = { role: 'supervisor', id: 'sup', name: ((SET && SET.supervisor_name) || 'المشرف') };
+    await startSession('supervisor', 'sup', ((SET && SET.supervisor_name) || 'المشرف'), SET.supervisor_code_hash);
     ui.supTab = 'orders'; ui.filter = 'all';
-    saveSession(); pin = ''; go('sup'); return;
+    pin = ''; go('sup'); return;
   }
   const d = await API.driverByCode(pin);
   if (d) {
     if (d.must_change) { pendingDriver = d; pin = ''; loginMode = 'drvchange'; render(); return; }
-    session = { role: 'driver', id: d.id, name: d.name }; saveSession(); pin = ''; go('drv'); return;
+    await startSession('driver', d.id, d.name, d.code_hash);
+    pin = ''; go('drv'); return;
   }
   pin = '';
   $$('.pin .dot').forEach(d => d.classList.remove('on'));
@@ -753,10 +881,16 @@ async function submitPin() {
    التشغيل
    ============================================================ */
 async function boot() {
-  SET = await API.settings();
+  try {
+    SET = await API.settings();
+  } catch (e) {
+    storageError(e);
+    return;
+  }
   loadCart();
   try { LAST = JSON.parse(localStorage.getItem('beshry_last_cust') || '{}') || {}; } catch (e) { LAST = {}; }
   loadSession();
+  if (session && !(await verifySession())) clearSession();
   if (session && session.role === 'supervisor') route = 'sup';
   else if (session && session.role === 'driver') route = 'drv';
   else route = 'cust';

@@ -238,3 +238,9 @@ h1.q{font-size:26px;margin:18px 0 6px;font-weight:800}
 .subrow{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
 .subrow::-webkit-scrollbar{display:none}
 .subchip{white-space:nowrap;font-size:12px;color:#7a6a3f;background:#f6f1e2;border:1px solid #ece2c8;border-radius:999px;padding:5px 11px}
+
+/* رسائل داخل الصفحة بدل alert */
+#toastBox{position:fixed;left:0;right:0;bottom:18px;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:9999;pointer-events:none;padding:0 14px}
+.toast{background:#0b1420;color:#f7f3e8;border:1px solid #2a3444;border-radius:14px;padding:12px 16px;font-size:15px;font-weight:700;max-width:520px;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity .35s,transform .35s}
+.toast.err{background:#7a1f1f;border-color:#a33}
+.toast.out{opacity:0;transform:translateY(8px)}
