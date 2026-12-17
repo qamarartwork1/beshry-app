@@ -205,7 +205,7 @@ function screenSup() {
   <div class="wrap">
     <div class="brand sm">
       <img class="logo-img" src="logo.png" alt="بشري ماركت">
-      <div class="brand-txt"><b>لوحة المشرف</b><span>${esc(SET.shop_name)}</span></div>
+      <div class="brand-txt"><b>${esc((session && session.name) || 'لوحة المشرف')}</b><span>لوحة المشرف — ${esc(SET.shop_name)}</span></div>
       <button class="link" data-logout="1">خروج</button>
     </div>
     <div class="tabs">
@@ -315,6 +315,14 @@ async function paintSup() {
         <div class="field"><label>الجملة اللي تظهر للعميل</label><input id="freeNote" value="${esc(SET.free_delivery_note || '')}"></div>
       </div>
       <button class="btn primary" id="freeSave" style="margin-top:12px">حفظ</button>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <h3 class="h3">حساب المشرف</h3>
+      <div class="lrow"><span>الاسم</span><b>${esc(SET.supervisor_name || 'جميل')}</b></div>
+      <div class="lrow"><span>التليفون</span><b>${esc(SET.supervisor_phone || SET.shop_phone || '')}</b></div>
+      <div class="lrow"><span>الإيميل</span><b>${esc(SET.supervisor_email || '')}</b></div>
+      <p class="tiny" style="margin:8px 0 0">حساب واحد ثابت — الدخول بكود 4 أرقام، وهو الوحيد اللي يقدر يغيّره.</p>
     </div>
 
     <div class="card" style="margin-top:12px">
@@ -594,7 +602,7 @@ async function pressKey(k) {
 async function submitPin() {
   const err = $('#loginErr');
   if (await API.supervisorByCode(pin)) {
-    session = { role: 'supervisor', id: 'sup', name: 'المشرف' };
+    session = { role: 'supervisor', id: 'sup', name: ((SET && SET.supervisor_name) || 'المشرف') };
     ui.supTab = 'orders'; ui.filter = 'all';
     saveSession(); pin = ''; go('sup'); return;
   }
