@@ -208,7 +208,7 @@ async function paintSup() {
     ['new', 'assigned', 'onway', 'done'].forEach(k => counts[k] = all.filter(o => o.status === k).length);
     const list = ui.filter === 'all' ? all : all.filter(o => o.status === ui.filter);
     body.innerHTML = `
-      <div class="chips" style="margin-top:12px">
+      <div class="chips wrap" style="margin-top:12px">
         ${[['all', 'الكل'], ['new', 'جديد'], ['assigned', 'مع الطيار'], ['onway', 'في الطريق'], ['done', 'اتسلّم']]
           .map(f => `<button class="chip ${ui.filter === f[0] ? 'on' : ''}" data-filter="${f[0]}">${f[1]} ${counts[f[0]] ? '· ' + counts[f[0]] : ''}</button>`).join('')}
       </div>

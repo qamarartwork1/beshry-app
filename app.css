@@ -203,3 +203,5 @@ h1.q{font-size:26px;margin:18px 0 6px;font-weight:800}
 .brand-txt span{color:#bdb59c;opacity:1}
 .free-banner .fb-ico{color:#8a6a1a}
 .pill.st-onway{background:#f3ecd8;color:#6d4f10}
+
+.chips.wrap{flex-wrap:wrap;overflow:visible}
