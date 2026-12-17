@@ -148,7 +148,7 @@ const SB = {
     const out = { orders: await SB.orders({}), drivers: await SB.allDrivers(), products: await SB.allProducts() };
     return JSON.stringify(out, null, 1);
   },
-  async settings() { if (SB_ON) return SB.settings();
+  async settings() { if (SB_ON) { const v = await SB.settings(); if (v) return v; }
     const st = await sbRpc('supervisor_state', {});
     return {
       shop_name: st.shop_name || '', shop_phone: st.shop_phone || '',
@@ -170,11 +170,11 @@ const SB = {
     await sbRpc('supervisor_save_settings', { p_token: sbToken(), p: p });
     return SB.settings();
   },
-  async products() { if (SB_ON) return SB.products();
+  async products() { if (SB_ON) { const v = await SB.products(); if (v) return v; }
     const rows = await sbSelect('products?select=id,name,price,unit,cat,active,sort,img&active=eq.true&order=sort.asc');
     return rows.map(r => ({ id: r.id, name: r.name, price: Number(r.price) || 0, unit: r.unit || '', cat: r.cat || '', active: true, sort: r.sort || 0, img: r.img || '' }));
   },
-  async allProducts() { if (SB_ON) return SB.allProducts();
+  async allProducts() { if (SB_ON) { const v = await SB.allProducts(); if (v) return v; }
     const t = sbToken();
     if (t) {
       try {
@@ -182,8 +182,11 @@ const SB = {
         if (rows) return rows.map(r => ({ id: r.id, name: r.name, price: Number(r.price) || 0, unit: r.unit || '', cat: r.cat || '', active: !!r.active, sort: r.sort || 0, img: r.img || '' }));
       } catch (e) {}
     }
-    const rows = await sbSelect('products?select=id,name,price,unit,cat,active,sort,img&order=sort.asc');
-    return rows.map(r => ({ id: r.id, name: r.name, price: Number(r.price) || 0, unit: r.unit || '', cat: r.cat || '', active: !!r.active, sort: r.sort || 0, img: r.img || '' }));
+    try {
+      const rows = await sbSelect('products?select=id,name,price,unit,cat,active,sort,img&order=sort.asc');
+      if (rows && rows.length) return rows.map(r => ({ id: r.id, name: r.name, price: Number(r.price) || 0, unit: r.unit || '', cat: r.cat || '', active: !!r.active, sort: r.sort || 0, img: r.img || '' }));
+    } catch (e) { console.warn('beshry: supabase products unavailable, using the local catalogue'); }
+    return null;
   },
   async updateProduct(id, patch) { if (SB_ON) return SB.updateProduct(id, patch);
     await sbRpc('supervisor_upsert_product', { p_token: sbToken(), p: Object.assign({ id: id }, patch) });
