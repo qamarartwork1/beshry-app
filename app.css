@@ -205,3 +205,7 @@ h1.q{font-size:26px;margin:18px 0 6px;font-weight:800}
 .pill.st-onway{background:#f3ecd8;color:#6d4f10}
 
 .chips.wrap{flex-wrap:wrap;overflow:visible}
+
+/* لوجو العميل */
+.brand .logo-img{width:54px;height:54px;object-fit:contain;flex:none;background:#f7f4ea;border-radius:14px;padding:4px}
+.brand.sm .logo-img{width:46px;height:46px;border-radius:12px;padding:3px}

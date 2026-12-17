@@ -42,7 +42,7 @@ function screenHome() {
   return `
   <div class="wrap narrow">
     <div class="brand">
-      <div class="logo">ب</div>
+      <img class="logo-img" src="logo.png" alt="بشري ماركت">
       <div class="brand-txt"><b>${esc(SET.shop_name)}</b><span>اطلب من البيت — إحنا نوصلك</span></div>
     </div>
     ${freeBanner()}
@@ -102,7 +102,7 @@ function screenCust() {
   return `
   <div class="wrap">
     <div class="brand sm">
-      <div class="logo">ب</div>
+      <img class="logo-img" src="logo.png" alt="بشري ماركت">
       <div class="brand-txt"><b>${esc(SET.shop_name)}</b><span>${prods.length} صنف</span></div>
     </div>
     ${freeBanner()}
@@ -156,7 +156,7 @@ function screenSup() {
   return `
   <div class="wrap">
     <div class="brand sm">
-      <div class="logo">ب</div>
+      <img class="logo-img" src="logo.png" alt="بشري ماركت">
       <div class="brand-txt"><b>لوحة المشرف</b><span>${esc(SET.shop_name)}</span></div>
       <button class="link" data-logout="1">خروج</button>
     </div>
@@ -173,7 +173,7 @@ function screenDrv() {
   return `
   <div class="wrap">
     <div class="brand sm">
-      <div class="logo">ب</div>
+      <img class="logo-img" src="logo.png" alt="بشري ماركت">
       <div class="brand-txt"><b>${esc(session ? session.name : '')}</b><span>طلباتك النهاردة</span></div>
       <button class="link" data-logout="1">خروج</button>
     </div>
