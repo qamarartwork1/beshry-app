@@ -8,7 +8,7 @@ const $$ = s => Array.from(document.querySelectorAll(s));
 let SET = {};
 let session = null;            // {role:'supervisor'|'driver', id, name} | {role:'customer', phone}
 let cart = [];                 // [{pid,name,price,unit,qty}]
-let route = 'home';
+let route = 'cust';
 let loginRole = 'supervisor';
 let pin = '';
 let ui = { cat: 'الكل', q: '', filter: 'all', supTab: 'orders' };
@@ -23,6 +23,7 @@ const ICO = {
   truck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.6"/><circle cx="17.5" cy="18" r="1.6"/></svg>',
   pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>',
   note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L20 8l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 018 0v2.5"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>'
 };
 
@@ -38,36 +39,6 @@ function go(r) { route = r; render(); window.scrollTo(0, 0); }
 /* ============================================================
    الشاشات
    ============================================================ */
-function screenHome() {
-  return `
-  <div class="wrap narrow">
-    <div class="brand">
-      <img class="logo-img" src="logo.png" alt="بشري ماركت">
-      <div class="brand-txt"><b>${esc(SET.shop_name)}</b><span>اطلب من البيت — إحنا نوصلك</span></div>
-    </div>
-    ${freeBanner()}
-    <h1 class="q">انت مين؟</h1>
-    <div class="roles">
-      <button class="role-card cust" data-go="cust">
-        <span class="rc-ico">${ICO.cart}</span>
-        <b>عايز أطلب</b>
-        <small>اتفرج على الأصناف واطلب في دقيقة</small>
-      </button>
-      <button class="role-card drv" data-go="login" data-role="driver">
-        <span class="rc-ico">${ICO.bike}</span>
-        <b>أنا الطيار</b>
-        <small>الطلبات اللي عليّا</small>
-      </button>
-      <button class="role-card sup" data-go="login" data-role="supervisor">
-        <span class="rc-ico">${ICO.receipt}</span>
-        <b>أنا المشرف</b>
-        <small>الطلبات والطيارين والمتجر</small>
-      </button>
-    </div>
-    <p class="tiny">التطبيق بيشتغل على الموبايل والكمبيوتر، وتقدر تضيفه لشاشة الموبايل زي أي تطبيق.</p>
-  </div>`;
-}
-
 function freeBanner() {
   if (SET.free_delivery !== 'on') return '';
   const until = SET.free_delivery_until ? new Date(SET.free_delivery_until + 'T23:59:59') : null;
@@ -76,12 +47,11 @@ function freeBanner() {
 }
 
 function screenLogin() {
-  const isSup = loginRole === 'supervisor';
   return `
   <div class="wrap narrow center">
-    <button class="back" data-go="home">‹ رجوع</button>
-    <h1 class="q">${isSup ? 'كود المشرف' : 'كود الطيار'}</h1>
-    <p class="sub">اكتب الـ4 أرقام بتوعك</p>
+    <button class="back" data-go="cust">‹ رجوع للأصناف</button>
+    <h1 class="q">دخول الإدارة</h1>
+    <p class="sub">اكتب الكود بتاعك — 4 أرقام</p>
     <div class="pin">${[0, 1, 2, 3].map(i => `<span class="dot ${pin.length > i ? 'on' : ''}"></span>`).join('')}</div>
     <div class="keypad">
       ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="key" data-key="${n}">${n}</button>`).join('')}
@@ -90,7 +60,7 @@ function screenLogin() {
       <button class="key ok" data-key="ok">دخول</button>
     </div>
     <div class="err" id="loginErr"></div>
-    <p class="tiny">${isSup ? 'كود المشرف الافتراضي <b>1234</b> — تقدر تغيّره من شاشة المتجر بعد الدخول.' : 'الكود بيديه لك المشرف.'}</p>
+    <p class="tiny">أول مرة: كود المشرف <b>1234</b> — يتغيّر من شاشة المتجر. الطيار بياخد كوده من المشرف.</p>
   </div>`;
 }
 
@@ -122,6 +92,7 @@ function screenCust() {
         </div>`;
       }).join('') : '<div class="empty">مفيش حاجة بالاسم ده</div>'}
     </div>
+    <div class="admin-door"><button class="quiet" data-go="login"><span class="lock">${ICO.lock}</span>دخول الإدارة</button></div>
     ${cartCount() ? `<div class="cartbar" data-cart="1"><span class="cb-count">${cartCount()}</span><span class="cb-txt">السلة</span><b>${money(cartTotal())} ج.م</b><span class="cb-go">اعرض ›</span></div>` : ''}
   </div>`;
 }
@@ -186,13 +157,12 @@ function screenDrv() {
    ============================================================ */
 async function render() {
   const app = $('#app');
-  if (route === 'home') app.innerHTML = screenHome();
-  else if (route === 'login') app.innerHTML = screenLogin();
+  if (route === 'login') app.innerHTML = screenLogin();
   else if (route === 'cust') { window.__PRODS = await API.products(); app.innerHTML = screenCust(); }
   else if (route === 'track') { const o = await API.order(lastOrderId); app.innerHTML = o ? screenTrack(o) : '<div class="empty">الطلب مش موجود</div>'; }
   else if (route === 'sup') { app.innerHTML = screenSup(); await paintSup(); }
   else if (route === 'drv') { app.innerHTML = screenDrv(); await paintDrv(); }
-  else app.innerHTML = screenHome();
+  else app.innerHTML = screenCust();
   if (route === 'cust') paintCartState();
   if (cartOpen) paintCartSheet();
 }
@@ -428,11 +398,11 @@ document.addEventListener('click', async e => {
   const t = e.target;
   const goEl = t.closest('[data-go]');
   if (goEl) {
-    if (goEl.dataset.role) { loginRole = goEl.dataset.role; pin = ''; }
+    if (goEl.dataset.go === 'login') pin = '';
     go(goEl.dataset.go);
     return;
   }
-  if (t.closest('[data-logout]')) { session = null; saveSession(); ui.supTab = 'orders'; ui.filter = 'all'; go('home'); return; }
+  if (t.closest('[data-logout]')) { session = null; saveSession(); ui.supTab = 'orders'; ui.filter = 'all'; go('cust'); return; }
   if (t.closest('[data-cart]')) { openCart(); return; }
   if (t.closest('[data-cart-close]')) { closeCart(); return; }
   const inc = t.closest('[data-inc]'), dec = t.closest('[data-dec]');
@@ -545,16 +515,13 @@ async function pressKey(k) {
 
 async function submitPin() {
   const err = $('#loginErr');
-  if (loginRole === 'supervisor') {
-    if (await API.supervisorByCode(pin)) {
-      session = { role: 'supervisor', id: 'sup', name: 'المشرف' };
-      ui.supTab = 'orders'; ui.filter = 'all';
-      saveSession(); pin = ''; go('sup'); return;
-    }
-  } else {
-    const d = await API.driverByCode(pin);
-    if (d) { session = { role: 'driver', id: d.id, name: d.name }; saveSession(); pin = ''; go('drv'); return; }
+  if (await API.supervisorByCode(pin)) {
+    session = { role: 'supervisor', id: 'sup', name: 'المشرف' };
+    ui.supTab = 'orders'; ui.filter = 'all';
+    saveSession(); pin = ''; go('sup'); return;
   }
+  const d = await API.driverByCode(pin);
+  if (d) { session = { role: 'driver', id: d.id, name: d.name }; saveSession(); pin = ''; go('drv'); return; }
   pin = '';
   $$('.pin .dot').forEach(d => d.classList.remove('on'));
   if (err) err.textContent = 'الكود مش مظبوط، جرب تاني';
@@ -570,7 +537,7 @@ async function boot() {
   loadSession();
   if (session && session.role === 'supervisor') route = 'sup';
   else if (session && session.role === 'driver') route = 'drv';
-  else route = 'home';
+  else route = 'cust';
   await render();
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     navigator.serviceWorker.register('sw.js').catch(() => {});

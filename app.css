@@ -207,5 +207,12 @@ h1.q{font-size:26px;margin:18px 0 6px;font-weight:800}
 .chips.wrap{flex-wrap:wrap;overflow:visible}
 
 /* لوجو العميل */
-.brand .logo-img{width:54px;height:54px;object-fit:contain;flex:none;background:#f7f4ea;border-radius:14px;padding:4px}
-.brand.sm .logo-img{width:46px;height:46px;border-radius:12px;padding:3px}
+.brand .logo-img{width:54px;height:54px;object-fit:cover;flex:none;border-radius:14px;background:#0b1420;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.brand.sm .logo-img{width:46px;height:46px;border-radius:12px}
+
+/* باب الإدارة — صغير وهادي تحت */
+.admin-door{display:flex;justify-content:center;margin:26px 0 10px}
+.admin-door .quiet{display:inline-flex;align-items:center;gap:7px;color:#9a9c93;font-size:13px;padding:10px 14px;border-radius:12px}
+.admin-door .quiet .lock{display:inline-flex}
+.admin-door .quiet svg{width:14px;height:14px}
+.admin-door .quiet:active{background:#eeeee8}
