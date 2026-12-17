@@ -56,6 +56,20 @@ function catArt(cat) {
   const body = ART[cat] || ART['بقالة'];
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
 }
+
+/* ===== صور الأصناف: images/products/p-<id>.webp — ولو الملف مش موجود بترجع الرسمة ===== */
+function imgSrc(p) {
+  // اسم الصورة من عمود img في الداتابيز — ثابت ومش متعلق بشكل المعرّف
+  if (p.img) return 'images/products/' + encodeURIComponent(String(p.img)) + '.webp';
+  // احتياطي للنسخة المحلية اللي معرّفاتها p-1..p-194
+  const id = String(p.id || '').replace(/^p-/, '');
+  return 'images/products/p-' + encodeURIComponent(id) + '.webp';
+}
+document.addEventListener('error', e => {
+  const el = e.target;
+  if (el && el.tagName === 'IMG' && el.classList && el.classList.contains('pimg-i')) el.remove();
+}, true);
+
 function normAr(t) {
   return String(t || '')
     .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
@@ -65,6 +79,44 @@ function normAr(t) {
 
 function saveCart() { try { localStorage.setItem('beshry_cart', JSON.stringify(cart)); } catch (e) {} }
 function loadCart() { try { const r = localStorage.getItem('beshry_cart'); if (r) cart = JSON.parse(r) || []; } catch (e) { cart = []; } }
+
+/* ===== اطلب تاني — آخر طلب محفوظ على الجهاز ===== */
+function lastOrder() {
+  try { return JSON.parse(localStorage.getItem('beshry_last_order') || 'null'); } catch (e) { return null; }
+}
+function saveLastOrder(items) {
+  try { localStorage.setItem('beshry_last_order', JSON.stringify({ items: items, at: new Date().toISOString() })); } catch (e) {}
+}
+function againCard(prods) {
+  const lo = lastOrder();
+  if (!lo || !lo.items || !lo.items.length) return '';
+  const live = lo.items.filter(i => prods.some(p => p.id === i.pid));
+  if (!live.length) return '';
+  let tot = 0, n = 0;
+  live.forEach(i => { const p = prods.find(x => x.id === i.pid); tot += p.price * i.qty; n += i.qty; });
+  tot = Math.round(tot * 100) / 100;
+  return `<div class="again">
+    <div class="ag-t"><b>اطلب تاني</b><span>${qty(n)} صنف — ${money(tot)} ج.م</span></div>
+    <button class="btn primary sm" data-again="1">حطهم في السلة</button>
+  </div>`;
+}
+function reorderAgain() {
+  const prods = window.__PRODS || [];
+  const lo = lastOrder();
+  if (!lo || !lo.items || !lo.items.length) return;
+  let added = 0;
+  lo.items.forEach(i => {
+    const p = prods.find(x => x.id === i.pid);
+    if (!p) return;
+    added++;
+    if (cart.some(c => c.pid === p.id)) return;
+    cart.push({ pid: p.id, name: p.name, price: p.price, unit: p.unit, qty: i.qty });
+  });
+  saveCart();
+  render();
+  if (added) { openCart(); toast('السلة اتجددت من آخر طلب'); }
+  else toast('مفيش صنف من آخر طلب متاح دلوقتي');
+}
 function saveSession() {
   try {
     if (session) localStorage.setItem('beshry_session', JSON.stringify(session));
@@ -110,7 +162,11 @@ function clearSession() { session = null; saveSession(); }
 function cartCount() { return cart.reduce((a, i) => a + i.qty, 0); }
 function cartTotal() { return Math.round(cart.reduce((a, i) => a + i.price * i.qty, 0) * 100) / 100; }
 
-function go(r) { route = r; render(); window.scrollTo(0, 0); }
+function go(r) {
+  if (r !== route) seenOrders = null;
+  route = r; render(); window.scrollTo(0, 0);
+  if (r === 'sup' || r === 'drv') startPolling(); else stopPolling();
+}
 
 function storageError(e) {
   const code = (e && e.message) || 'storage-error';
@@ -277,9 +333,10 @@ function screenCust() {
   return `
   <div class="wrap">
     <div class="brand sm">
-      <img class="logo-img" src="logo.png" alt="بشري ماركت">
+      <img class="logo-img" src="logo.webp" alt="بشري ماركت">
       <div class="brand-txt"><b>${esc(SET.shop_name)}</b><span>${prods.length} صنف في ${cats.length - 1} قسم</span></div>
     </div>
+    ${againCard(prods)}
     ${freeBanner()}
     <div class="search"><span class="sico">${ICO.search}</span><input id="q" placeholder="بتدور على إيه؟ لبن، أرز، شيبسي…" value="${esc(ui.q)}"></div>
     <div class="tiles">
@@ -294,7 +351,7 @@ function screenCust() {
       ${list.length ? list.map(p => {
         const n = cart.find(i => i.pid === p.id);
         return `<article class="pcard">
-          <div class="pimg">${catArt(p.cat)}</div>
+          <div class="pimg">${catArt(p.cat)}<img class="pimg-i" src="${imgSrc(p)}" alt="${esc(p.name)}" loading="lazy" decoding="async"></div>
           <div class="pname">${esc(p.name)}</div>
           <div class="pmeta">${esc(p.unit)}</div>
           <div class="prow">
@@ -374,13 +431,14 @@ function screenSup() {
   return `
   <div class="wrap">
     <div class="brand sm">
-      <img class="logo-img" src="logo.png" alt="بشري ماركت">
+      <img class="logo-img" src="logo.webp" alt="بشري ماركت">
       <div class="brand-txt"><b>${esc((session && session.name) || 'لوحة المشرف')}</b><span>لوحة المشرف — ${esc(SET.shop_name)}</span></div>
       <button class="link" data-logout="1">خروج</button>
     </div>
     <div class="tabs">
       <button class="tab ${ui.supTab === 'orders' ? 'on' : ''}" data-tab="orders">الطلبات</button>
       <button class="tab ${ui.supTab === 'drivers' ? 'on' : ''}" data-tab="drivers">الطيارين</button>
+      <button class="tab ${ui.supTab === 'reports' ? 'on' : ''}" data-tab="reports">التقارير</button>
       <button class="tab ${ui.supTab === 'store' ? 'on' : ''}" data-tab="store">المتجر</button>
     </div>
     <div id="supBody"></div>
@@ -391,7 +449,7 @@ function screenDrv() {
   return `
   <div class="wrap">
     <div class="brand sm">
-      <img class="logo-img" src="logo.png" alt="بشري ماركت">
+      <img class="logo-img" src="logo.webp" alt="بشري ماركت">
       <div class="brand-txt"><b>${esc(session ? session.name : '')}</b><span>طلباتك النهاردة</span></div>
       <button class="link" data-logout="1">خروج</button>
     </div>
@@ -440,10 +498,11 @@ async function paintSup() {
             <div class="oitems">${o.items.map(i => qty(i.qty) + '× ' + esc(i.name)).join(' · ')}</div>
             <div class="ofoot">
               <b class="otot">${money(o.total)} ج.م</b>
-              ${o.status === 'new' ? `<select class="sel" data-assign="${o.id}">
-                  <option value="">اختار طيار…</option>
-                  ${drivers.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}
-                </select>` : (drv ? `<span class="drvtag">🛵 ${esc(drv.name)}</span>` : '')}
+              ${o.status === 'new' ? `<div class="assignrow">${
+                  drivers.length
+                    ? drivers.map(d => `<button class="btn sm primary" data-assign2="${o.id}" data-drv-id="${d.id}">أسند لـ ${esc(d.name)}</button>`).join('')
+                    : '<span class="tiny">مفيش طيار شغال — ضيف طيار من تبويب الطيارين</span>'
+                }</div>` : (drv ? `<span class="drvtag">🛵 ${esc(drv.name)}</span>` : '')}
               <a class="btn sm ghost" href="tel:${esc(o.customer_phone)}">اتصال</a>
             </div>
           </div>`;
@@ -473,6 +532,7 @@ async function paintSup() {
       <p class="tiny">الطيار بيتضاف من هنا بس — مفيش تسجيل ذاتي في التطبيق. اللي توقفه مش هيقدر يدخل بكوده. الكود المؤقت بيظهرلك مرة واحدة تديه للطيار، وأول دخول بيطلب منه يغيّره لكوده.</p>`;
     return;
   }
+  if (ui.supTab === 'reports') { body.innerHTML = await reportHTML(); return; }
   const prods = await API.allProducts();
   body.innerHTML = `
     <div class="card" style="margin-top:12px">
@@ -547,6 +607,7 @@ async function paintDrv() {
         <div class="oitems">${o.items.map(i => qty(i.qty) + '× ' + esc(i.name)).join(' · ')}</div>
         <div class="ofoot">
           <b class="otot">${money(o.total)} ج.م</b>
+          <a class="btn sm ghost" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.address)}" target="_blank" rel="noopener">الخريطة</a>
           <a class="btn sm ghost" href="tel:${esc(o.customer_phone)}">اتصل</a>
           <a class="btn sm ghost" href="${waChat(o.customer_phone, 'أهلاً، أنا طيار بشري ماركت ومعايا طلبك ' + o.code)}" target="_blank" rel="noopener">واتساب</a>
           ${o.status === 'assigned' ? `<button class="btn sm primary" data-drv="onway" data-id="${o.id}">استلمت من المحل</button>`
@@ -574,6 +635,7 @@ function paintCartSheet() {
     <div class="sheet-head"><b>سلة الطلب</b><button class="x" data-cart-close="1">✕</button></div>
     <div class="sheet-body">
       ${cart.length ? cart.map(i => `<div class="citem">
+        <img class="ci-i" src="${imgSrc((window.__PRODS || []).find(x => x.id === i.pid) || i)}" alt="" loading="lazy" decoding="async">
         <div class="ci-t"><b>${esc(i.name)}</b><span>${money(i.price)} ج.م × ${qty(i.qty)}</span></div>
         <div class="step"><button data-dec="${i.pid}">−</button><span>${qty(i.qty)}</span><button data-inc="${i.pid}">+</button></div>
         <b class="ci-l">${money(i.price * i.qty)}</b>
@@ -633,7 +695,9 @@ async function placeOrder() {
       : 'حصلت مشكلة والطلب مااتحفظش. جرّب تاني.');
     return;
   }
-  try { localStorage.removeItem('beshry_last_cust'); } catch (e) {}
+  saveLastOrder(cart.map(i => ({ pid: i.pid, qty: i.qty })));
+  try { localStorage.setItem('beshry_last_cust', JSON.stringify({ name: name.trim(), phone: ph })); } catch (e) {}
+  LAST = { name: name.trim(), phone: ph };
   cart = []; saveCart(); closeCart();
   lastOrderId = order.id;
   let waOpened = false;
@@ -673,6 +737,14 @@ document.addEventListener('click', async e => {
   }
   if (t.closest('[data-logout]')) { clearSession(); ui.supTab = 'orders'; ui.filter = 'all'; go('cust'); return; }
   if (t.closest('[data-cart]')) { openCart(); return; }
+  if (t.closest('[data-again]')) { reorderAgain(); return; }
+  const asg = t.closest('[data-assign2]');
+  if (asg) {
+    await API.updateOrder(asg.dataset.assign2, { driver_id: asg.dataset.drvId, status: 'assigned', assigned_at: new Date().toISOString() });
+    toast('الطلب اتسند للطيار');
+    await paintSup();
+    return;
+  }
   if (t.closest('[data-cart-close]')) { closeCart(); return; }
   const inc = t.closest('[data-inc]'), dec = t.closest('[data-dec]');
   if (inc) { addToCart(inc.dataset.inc); return; }
@@ -721,15 +793,14 @@ document.addEventListener('click', async e => {
     if (loginMode === 'drvchange') {
       if (!pendingDriver) { loginMode = 'pin'; render(); return; }
       await API.setDriverCode(pendingDriver.id, c1);
-      const drvRow = await API.driver(pendingDriver.id);
-      await startSession('driver', pendingDriver.id, pendingDriver.name, (drvRow && drvRow.code_hash) || '');
+      await startSession('driver', pendingDriver.id, pendingDriver.name, pendingDriver.code_hash || 'sb');
       pendingDriver = null; pin = ''; loginMode = 'pin'; go('drv');
       return;
     }
-    await API.setSupervisorCode(c1);
+    const rec = genRecovery();
+    await API.setSupervisorCode(c1, rec);
     SET = await API.settings();
-    shownRecovery = genRecovery();
-    await API.setSupervisorRecovery(shownRecovery);
+    shownRecovery = (typeof window.__SB_NEW_RECOVERY === 'string' && window.__SB_NEW_RECOVERY) || rec;
     loginMode = 'showrec'; render();
     return;
   }
@@ -865,6 +936,17 @@ async function pressKey(k) {
 
 async function submitPin() {
   const err = $('#loginErr');
+  try { return await submitPinInner(err); }
+  catch (e) {
+    pin = '';
+    $$('.pin .dot').forEach(d => d.classList.remove('on'));
+    if (err) err.textContent = (e && e.message === 'too-many-attempts')
+      ? 'محاولات كتير — استنى 15 دقيقة وجرب تاني'
+      : 'حصلت مشكلة في الاتصال، جرب تاني';
+  }
+}
+
+async function submitPinInner(err) {
   if (await API.supervisorByCode(pin)) {
     await startSession('supervisor', 'sup', ((SET && SET.supervisor_name) || 'المشرف'), SET.supervisor_code_hash);
     ui.supTab = 'orders'; ui.filter = 'all';
@@ -879,6 +961,153 @@ async function submitPin() {
   pin = '';
   $$('.pin .dot').forEach(d => d.classList.remove('on'));
   if (err) err.textContent = 'الكود مش مظبوط، جرب تاني';
+}
+
+/* ============================================================
+   تنبيه الطلب الجديد — صوت + اهتزاز
+   ============================================================ */
+let seenOrders = null;
+let pollTimer = null;
+let audioCtx = null;
+
+function ding() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      audioCtx = audioCtx || new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      [0, 0.24].forEach((t, i) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        const at = audioCtx.currentTime + t;
+        o.type = 'sine';
+        o.frequency.value = i ? 1046 : 784;
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(0.28, at + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(at); o.stop(at + 0.22);
+      });
+    }
+  } catch (e) {}
+  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+}
+
+function startPolling() { stopPolling(); pollTimer = setInterval(pollTick, 6000); }
+function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+
+async function pollTick() {
+  try {
+    if (route === 'sup') {
+      const all = await API.orders({});
+      const ids = all.map(o => o.id);
+      if (seenOrders === null) { seenOrders = new Set(ids); return; }
+      const fresh = ids.filter(id => !seenOrders.has(id));
+      if (!fresh.length) return;
+      ids.forEach(id => seenOrders.add(id));
+      ding();
+      toast(fresh.length === 1 ? 'طلب جديد وصل' : fresh.length + ' طلبات جديدة');
+      if (ui.supTab === 'orders') await paintSup();
+      return;
+    }
+    if (route === 'drv' && session) {
+      const mine = await API.orders({ driver_id: session.id });
+      const act = mine.filter(o => o.status === 'assigned' || o.status === 'onway').map(o => o.id);
+      if (seenOrders === null) { seenOrders = new Set(act); return; }
+      const fresh = act.filter(id => !seenOrders.has(id));
+      if (!fresh.length) return;
+      act.forEach(id => seenOrders.add(id));
+      ding();
+      toast('عليك طلب جديد');
+      await paintDrv();
+    }
+  } catch (e) {}
+}
+
+/* ============================================================
+   التقارير — كل رقم من طلبات حقيقية، ومفيش تقديرات
+   ============================================================ */
+function dkey(d) { const x = new Date(d); return x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate(); }
+function mkey(d) { const x = new Date(d); return x.getFullYear() * 100 + x.getMonth(); }
+function sumT(a) { return Math.round(a.reduce((s, o) => s + (Number(o.total) || 0), 0) * 100) / 100; }
+function minsBetween(a, b) { if (!a || !b) return null; const m = (new Date(b) - new Date(a)) / 60000; return (m > 0 && m < 1440) ? m : null; }
+function avgOf(a) { const v = a.filter(x => x != null); if (!v.length) return null; return Math.round((v.reduce((s, x) => s + x, 0) / v.length) * 10) / 10; }
+function hourLabel(h) { const h12 = ((h + 11) % 12) + 1; return h12 + (h < 12 ? ' الصبح' : h < 17 ? ' الضهر' : ' بالليل'); }
+const NOT_ENOUGH = '<div class="card"><p class="tiny" style="margin:0">مش كفاية داتا</p></div>';
+
+async function reportHTML() {
+  const all = await API.orders({});
+  const prods = await API.allProducts();
+  const drivers = await API.allDrivers();
+  const now = new Date();
+  const live = all.filter(o => o.status !== 'canceled');
+  const today = live.filter(o => dkey(o.created_at) === dkey(now));
+  const tm = mkey(now), pm = mkey(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+  const thisM = live.filter(o => mkey(o.created_at) === tm);
+  const prevM = live.filter(o => mkey(o.created_at) === pm);
+  const cut = Date.now() - 30 * 86400000;
+  const m30 = live.filter(o => new Date(o.created_at).getTime() >= cut);
+
+  const byName = new Map();
+  m30.forEach(o => (o.items || []).forEach(i => {
+    const r = byName.get(i.name) || { name: i.name, q: 0, v: 0 };
+    r.q += Number(i.qty) || 0; r.v += Number(i.line_total) || 0;
+    byName.set(i.name, r);
+  }));
+  const rows = Array.from(byName.values());
+  const topQ = rows.slice().sort((a, b) => b.q - a.q).slice(0, 10);
+  const topV = rows.slice().sort((a, b) => b.v - a.v).slice(0, 10);
+  const moved = new Set(rows.map(r => r.name));
+  const slow = prods.filter(p => p.active && !moved.has(p.name));
+
+  const drv = drivers.map(d => {
+    const mine = live.filter(o => o.driver_id === d.id);
+    const done = mine.filter(o => o.status === 'done');
+    const canc = all.filter(o => o.driver_id === d.id && o.status === 'canceled').length;
+    return { name: d.name, n: mine.length, avg: avgOf(done.map(o => minsBetween(o.assigned_at, o.delivered_at))), cancel: (mine.length + canc) ? Math.round(canc / (mine.length + canc) * 1000) / 10 : null };
+  }).filter(r => r.n || r.cancel);
+
+  const hours = new Array(24).fill(0);
+  m30.forEach(o => hours[new Date(o.created_at).getHours()]++);
+  const peak = hours.map((c, h) => ({ h: h, c: c })).filter(x => x.c).sort((a, b) => b.c - a.c).slice(0, 3);
+
+  const diff = prevM.length ? Math.round(((sumT(thisM) - sumT(prevM)) / (sumT(prevM) || 1)) * 1000) / 10 : null;
+  const avgToday = today.length ? Math.round(sumT(today) / today.length * 100) / 100 : null;
+
+  return `
+    <h2 class="sec">النهاردة</h2>
+    ${today.length ? `<div class="rep">
+      <div class="rep-c"><span>طلبات</span><b>${today.length}</b></div>
+      <div class="rep-c"><span>مبيعات</span><b>${money(sumT(today))}<small>ج.م</small></b></div>
+      <div class="rep-c"><span>متوسط الطلب</span><b>${money(avgToday)}<small>ج.م</small></b></div>
+    </div>` : '<div class="card"><p class="tiny" style="margin:0">مفيش طلبات النهاردة لسه</p></div>'}
+
+    <h2 class="sec">الشهر ده مقابل اللي فات</h2>
+    <div class="card">
+      <div class="lrow"><span>طلبات الشهر ده</span><b>${thisM.length}</b></div>
+      <div class="lrow"><span>مبيعات الشهر ده</span><b>${money(sumT(thisM))} ج.م</b></div>
+      <div class="lrow"><span>طلبات الشهر اللي فات</span><b>${prevM.length}</b></div>
+      <div class="lrow"><span>مبيعات الشهر اللي فات</span><b>${money(sumT(prevM))} ج.م</b></div>
+      ${diff === null ? '<div class="lrow small"><span>الفرق</span><b>مفيش شهر سابق للمقارنة</b></div>'
+        : `<div class="lrow small"><span>الفرق في المبيعات</span><b>${diff > 0 ? '+' : ''}${diff}%</b></div>`}
+    </div>
+
+    <h2 class="sec">أعلى 10 أصناف بالكمية (30 يوم)</h2>
+    ${m30.length >= 3 && topQ.length ? `<div class="card">${topQ.map((r, i) => `<div class="rl"><span>${i + 1}. ${esc(r.name)}<i>${qty(r.q)}</i></span><b>${money(r.v)} ج.م</b></div>`).join('')}</div>` : NOT_ENOUGH}
+
+    <h2 class="sec">أعلى 10 أصناف بالقيمة (30 يوم)</h2>
+    ${m30.length >= 3 && topV.length ? `<div class="card">${topV.map((r, i) => `<div class="rl"><span>${i + 1}. ${esc(r.name)}<i>${qty(r.q)}</i></span><b>${money(r.v)} ج.م</b></div>`).join('')}</div>` : NOT_ENOUGH}
+
+    <h2 class="sec">أصناف مالهاش حركة 30 يوم</h2>
+    ${m30.length >= 3 ? (slow.length ? `<div class="card"><div class="rl"><span>عدد الأصناف</span><b>${slow.length}</b></div>${slow.slice(0, 12).map(p => `<div class="rl"><span>${esc(p.name)}<i>${esc(p.unit || '')}</i></span><b>${money(p.price)} ج.م</b></div>`).join('')}${slow.length > 12 ? `<p class="tiny">و${slow.length - 12} صنف كمان</p>` : ''}</div>` : '<div class="card"><p class="tiny" style="margin:0">كل الأصناف اتحركت في آخر 30 يوم</p></div>') : NOT_ENOUGH}
+
+    <h2 class="sec">أداء الطيارين</h2>
+    ${drv.length ? `<div class="card">${drv.map(r => `<div class="rl"><span>${esc(r.name)}<i>${r.n} طلب</i></span><b>${r.avg == null ? '—' : r.avg + ' دقيقة'}</b></div>`).join('')}<p class="tiny">الدقايق = من لحظة الإسناد لحد التسليم. ${drv.some(r => r.cancel) ? 'ونسبة الإلغاء: ' + drv.filter(r => r.cancel).map(r => r.name + ' ' + r.cancel + '%').join(' — ') : 'مفيش طلبات ملغية.'}</p></div>` : '<div class="card"><p class="tiny" style="margin:0">مفيش طلبات اتسندت لطيار لسه</p></div>'}
+
+    <h2 class="sec">ساعات الذروة (30 يوم)</h2>
+    ${m30.length >= 3 && peak.length ? `<div class="card">${peak.map(p => `<div class="rl"><span>${hourLabel(p.h)}</span><b>${p.c} طلب</b></div>`).join('')}</div>` : NOT_ENOUGH}
+
+    <p class="tiny">كل الأرقام محسوبة من الطلبات الحقيقية بس — والطلبات الملغية مستبعدة من المبيعات.</p>
+  `;
 }
 
 /* ============================================================
@@ -899,6 +1128,7 @@ async function boot() {
   else if (session && session.role === 'driver') route = 'drv';
   else route = 'cust';
   await render();
+  if (route === 'sup' || route === 'drv') startPolling();
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     navigator.serviceWorker.register('beshry-sw.js').catch(() => {});
   }

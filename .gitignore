@@ -1,0 +1,13 @@
+# النسخ الأصلية للصور — مش بتترفع للريبو. التطبيق بيستخدم WebP 512 بس.
+images/originals/
+images/_originals/
+images/**/*.png
+images/**/*.jpg
+images/**/*.jpeg
+images/**/*.psd
+images/**/*.ai
+
+# مفيش داعي ترفع أي حاجة من الجهاز
+.DS_Store
+Thumbs.db
+*.log

@@ -74,6 +74,219 @@ function dbSave() {
 }
 
 /* ---------- الواجهة اللي التطبيق بيتكلم بيها (تتبدل بسوبابيز بعدين) ---------- */
+
+/* ==========================================================
+   طبقة Supabase — نفس واجهة API بالظبط.
+   لو المفاتيح مش موجودة، التطبيق بيكمل على التخزين المحلي زي الأول.
+   ========================================================== */
+const CFG = (typeof window !== 'undefined' && window.BESHRY_CONFIG) || {};
+const SB_URL = String(CFG.supabaseUrl || '').replace(/\/+$/, '');
+const SB_KEY = String(CFG.supabaseAnonKey || '');
+const SB_ON = !!(SB_URL && SB_KEY && typeof fetch === 'function');
+const SB_TOKEN_KEY = 'beshry_sb_session';
+
+let SB_TOKEN = null;
+let SB_ROLE = null;
+let SB_CACHE = { orders: [] };
+let SB_PENDING_RECOVERY = null;
+
+function sbLoadSession() {
+  try {
+    const r = JSON.parse(localStorage.getItem(SB_TOKEN_KEY) || 'null');
+    if (r && r.token) { SB_TOKEN = r.token; SB_ROLE = r.role; }
+  } catch (e) {}
+}
+function sbSaveSession(token, role) {
+  SB_TOKEN = token || null; SB_ROLE = role || null;
+  try {
+    if (token) localStorage.setItem(SB_TOKEN_KEY, JSON.stringify({ token: token, role: role }));
+    else localStorage.removeItem(SB_TOKEN_KEY);
+  } catch (e) {}
+}
+function sbToken() { if (!SB_TOKEN) sbLoadSession(); return SB_TOKEN; }
+
+async function sbRpc(fn, args) {
+  const res = await fetch(SB_URL + '/rest/v1/rpc/' + fn, {
+    method: 'POST',
+    headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args || {})
+  });
+  const txt = await res.text();
+  let data = null;
+  try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = null; }
+  if (!res.ok) {
+    const msg = (data && (data.message || data.hint || data.details)) || 'rpc-failed';
+    const err = new Error(String(msg));
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+async function sbSelect(path) {
+  const res = await fetch(SB_URL + '/rest/v1/' + path, {
+    headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
+  });
+  const txt = await res.text();
+  if (!res.ok) throw new Error('select-failed');
+  return txt ? JSON.parse(txt) : [];
+}
+
+function sbOrderRow(o) {
+  return {
+    id: o.id, code: o.code, status: o.status, driver_id: o.driver_id || null,
+    customer_name: o.customer_name || '', customer_phone: o.customer_phone || '',
+    address: o.address || '', note: o.note || '', total: Number(o.total) || 0,
+    delivery_free: o.delivery_free, created_at: o.created_at,
+    assigned_at: o.assigned_at || null, picked_at: o.picked_at || null, delivered_at: o.delivered_at || null,
+    items: (o.items || []).map(i => ({ name: i.name, qty: Number(i.qty), line_total: Number(i.line_total) }))
+  };
+}
+
+const SB = {
+  async exportJSON() { if (SB_ON) return SB.exportJSON();
+    const out = { orders: await SB.orders({}), drivers: await SB.allDrivers(), products: await SB.allProducts() };
+    return JSON.stringify(out, null, 1);
+  },
+  async settings() { if (SB_ON) return SB.settings();
+    const st = await sbRpc('supervisor_state', {});
+    return {
+      shop_name: st.shop_name || '', shop_phone: st.shop_phone || '',
+      supervisor_name: st.name || '', supervisor_phone: '',
+      supervisor_code_hash: st.has_code ? 'sb' : '',
+      supervisor_recovery_hash: '',
+      free_delivery: st.free_delivery ? 'on' : 'off',
+      free_delivery_until: st.free_delivery_until || '',
+      free_delivery_note: st.free_delivery_note || ''
+    };
+  },
+  async saveSettings(patch) { if (SB_ON) return SB.saveSettings(patch);
+    const p = {};
+    if ('shop_name' in patch) p.shop_name = patch.shop_name;
+    if ('shop_phone' in patch) p.shop_phone = patch.shop_phone;
+    if ('free_delivery' in patch) p.free_delivery = patch.free_delivery === 'on';
+    if ('free_delivery_until' in patch) p.free_delivery_until = patch.free_delivery_until || null;
+    if ('free_delivery_note' in patch) p.free_delivery_note = patch.free_delivery_note;
+    await sbRpc('supervisor_save_settings', { p_token: sbToken(), p: p });
+    return SB.settings();
+  },
+  async products() { if (SB_ON) return SB.products();
+    const rows = await sbSelect('products?select=id,name,price,unit,cat,active,sort,img&active=eq.true&order=sort.asc');
+    return rows.map(r => ({ id: r.id, name: r.name, price: Number(r.price) || 0, unit: r.unit || '', cat: r.cat || '', active: true, sort: r.sort || 0, img: r.img || '' }));
+  },
+  async allProducts() { if (SB_ON) return SB.allProducts();
+    const t = sbToken();
+    if (t) {
+      try {
+        const rows = await sbRpc('supervisor_products', { p_token: t });
+        if (rows) return rows.map(r => ({ id: r.id, name: r.name, price: Number(r.price) || 0, unit: r.unit || '', cat: r.cat || '', active: !!r.active, sort: r.sort || 0, img: r.img || '' }));
+      } catch (e) {}
+    }
+    const rows = await sbSelect('products?select=id,name,price,unit,cat,active,sort,img&order=sort.asc');
+    return rows.map(r => ({ id: r.id, name: r.name, price: Number(r.price) || 0, unit: r.unit || '', cat: r.cat || '', active: !!r.active, sort: r.sort || 0, img: r.img || '' }));
+  },
+  async updateProduct(id, patch) { if (SB_ON) return SB.updateProduct(id, patch);
+    await sbRpc('supervisor_upsert_product', { p_token: sbToken(), p: Object.assign({ id: id }, patch) });
+    const all = await SB.allProducts();
+    return all.find(x => x.id === id) || null;
+  },
+  async addProduct(row) { if (SB_ON) return SB.addProduct(row);
+    const r = await sbRpc('supervisor_upsert_product', { p_token: sbToken(), p: { name: row.name, price: row.price, cat: row.cat, unit: row.unit, sort: row.sort || 0 } });
+    return { id: r.id, name: row.name, price: row.price, cat: row.cat, unit: row.unit, active: true };
+  },
+  async drivers() { if (SB_ON) return SB.drivers(); return (await SB.allDrivers()).filter(d => d.active); },
+  async allDrivers() { if (SB_ON) return SB.allDrivers();
+    const rows = await sbRpc('supervisor_drivers', { p_token: sbToken() });
+    return (rows || []).map(d => ({ id: d.id, name: d.name, phone: d.phone || '', active: !!d.active, code_hash: d.has_code ? 'sb' : null, must_change: !!d.must_change, last_login_at: d.last_login_at }));
+  },
+  async setDriverActive(id, active) { if (SB_ON) return SB.setDriverActive(id, active); await sbRpc('supervisor_set_driver', { p_token: sbToken(), p_id: id, p: { active: !!active } }); return { id: id, active: !!active }; },
+  async setDriverPhone(id, phone) { if (SB_ON) return SB.setDriverPhone(id, phone); await sbRpc('supervisor_set_driver', { p_token: sbToken(), p_id: id, p: { phone: phone } }); return { id: id, phone: phone }; },
+  async setDriverTempCode(id, code) { if (SB_ON) return SB.setDriverTempCode(id, code); await sbRpc('supervisor_set_driver', { p_token: sbToken(), p_id: id, p: { temp_code: code } }); return { id: id }; },
+  async addDriver(row) { if (SB_ON) return SB.addDriver(row);
+    const r = await sbRpc('supervisor_add_driver', { p_token: sbToken(), p_name: row.name, p_phone: row.phone, p_temp_code: row.code });
+    return { id: r.id, name: row.name, phone: row.phone, active: true, must_change: true };
+  },
+  async driverByCode(code) { if (SB_ON) return SB.driverByCode(code);
+    try {
+      const r = await sbRpc('driver_login', { p_code: code });
+      sbSaveSession(r.token, 'driver');
+      return { id: r.id, name: r.name, must_change: !!r.must_change, code_hash: 'sb' };
+    } catch (e) { return null; }
+  },
+  async driver(id) { if (SB_ON) return SB.driver(id); return (await SB.allDrivers()).find(d => d.id === id) || null; },
+  async driverCodeHashes() { if (SB_ON) return SB.driverCodeHashes(); return []; },
+  async setDriverCode(id, code) { if (SB_ON) return SB.setDriverCode(id, code);
+    const r = await sbRpc('driver_set_code', { p_token: sbToken(), p_new: code });
+    return (r && r.ok) ? { id: id, must_change: false } : null;
+  },
+  async supervisorByCode(code) { if (SB_ON) return SB.supervisorByCode(code);
+    try {
+      const r = await sbRpc('supervisor_login', { p_code: code });
+      sbSaveSession(r.token, 'supervisor');
+      return true;
+    } catch (e) {
+      if (e.status === 429) throw new Error('too-many-attempts');
+      return false;
+    }
+  },
+  async supervisorHasCode() { if (SB_ON) return SB.supervisorHasCode(); return !!(await SB.settings()).supervisor_code_hash; },
+  async setSupervisorCode(code, recovery) { if (SB_ON) return SB.setSupervisorCode(code, recovery);
+    const t = sbToken();
+    if (t && SB_ROLE === 'supervisor') {
+      await sbRpc('supervisor_change_code', { p_token: t, p_new: code, p_recovery_new: recovery });
+    } else if (SB_PENDING_RECOVERY) {
+      const recNew = genRecovery();
+      await sbRpc('supervisor_reset_by_recovery', { p_recovery: SB_PENDING_RECOVERY, p_new: code, p_recovery_new: recNew });
+      SB_PENDING_RECOVERY = null;
+      window.__SB_NEW_RECOVERY = recNew;
+    } else {
+      await sbRpc('supervisor_set_code', { p_new: code, p_recovery: recovery, p_old: null });
+    }
+    return true;
+  },
+  async setSupervisorRecovery(rec) { if (SB_ON) return SB.setSupervisorRecovery(rec); return true; },
+  async checkSupervisorRecovery(rec) { if (SB_ON) return SB.checkSupervisorRecovery(rec); SB_PENDING_RECOVERY = rec; return true; },
+  async createOrder(order, items) { if (SB_ON) return SB.createOrder(order, items);
+    const r = await sbRpc('order_create', { p_order: order, p_items: items.map(i => ({ product_id: i.product_id, qty: i.qty })) });
+    const row = {
+      id: r.id, code: r.code, total: Number(r.total) || 0, status: 'new',
+      customer_name: order.customer_name, customer_phone: order.customer_phone,
+      address: order.address, note: order.note, delivery_free: order.delivery_free,
+      created_at: new Date().toISOString(), driver_id: null,
+      items: items.map(i => ({ name: i.name, qty: i.qty, line_total: Math.round(Number(i.line_total) * 100) / 100 }))
+    };
+    SB_CACHE.orders = [row].concat(SB_CACHE.orders);
+    return row;
+  },
+  async orders(filter) { if (SB_ON) return SB.orders(filter);
+    const t = sbToken();
+    const rows = (SB_ROLE === 'driver')
+      ? ((await sbRpc('driver_orders', { p_token: t })) || [])
+      : ((await sbRpc('supervisor_orders', { p_token: t, p_status: null })) || []);
+    let list = rows.map(sbOrderRow);
+    if (filter && filter.driver_id) list = list.filter(o => o.driver_id === filter.driver_id);
+    if (filter && filter.status) list = list.filter(o => o.status === filter.status);
+    if (filter && filter.phone) list = list.filter(o => o.customer_phone === filter.phone);
+    SB_CACHE.orders = list;
+    return list;
+  },
+  async order(id) { if (SB_ON) return SB.order(id);
+    const hit = SB_CACHE.orders.find(o => o.id === id);
+    if (hit) return hit;
+    try { const l = await SB.orders({}); return l.find(o => o.id === id) || null; } catch (e) { return null; }
+  },
+  async updateOrder(id, patch) { if (SB_ON) return SB.updateOrder(id, patch);
+    const t = sbToken();
+    if (patch && patch.driver_id) await sbRpc('supervisor_assign', { p_token: t, p_order: id, p_driver: patch.driver_id });
+    if (patch && patch.status === 'canceled') await sbRpc('supervisor_set_order_status', { p_token: t, p_order: id, p_status: 'canceled' });
+    if (patch && (patch.status === 'onway' || patch.status === 'done')) await sbRpc('driver_set_status', { p_token: t, p_order: id, p_status: patch.status });
+    const hit = SB_CACHE.orders.find(o => o.id === id);
+    if (hit) Object.assign(hit, patch);
+    return hit || { id: id };
+  }
+};
+sbLoadSession();
+
 const API = {
   async exportJSON() { return JSON.stringify(dbLoad(), null, 1); },
   async settings() { return Object.assign({}, dbLoad().settings); },
@@ -137,7 +350,7 @@ const API = {
     return !!s.supervisor_code_hash && s.supervisor_code_hash === hashCode4(code);
   },
   async supervisorHasCode() { return !!dbLoad().settings.supervisor_code_hash; },
-  async setSupervisorCode(code) { return API.saveSettings({ supervisor_code_hash: hashCode4(code) }); },
+  async setSupervisorCode(code, recovery) { const p = { supervisor_code_hash: hashCode4(code) }; if (recovery) p.supervisor_recovery_hash = hashCode4(recovery); return API.saveSettings(p); },
   async setSupervisorRecovery(rec) { return API.saveSettings({ supervisor_recovery_hash: hashCode4(rec) }); },
   async checkSupervisorRecovery(rec) {
     const s = dbLoad().settings;

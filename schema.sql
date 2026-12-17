@@ -30,6 +30,7 @@ create table if not exists products (
   name        text not null,
   price       numeric(10,2) not null check (price >= 0),
   unit        text not null default 'قطعة',
+  img         text,                              -- اسم ملف الصورة في images/products بدون امتداد (p-1 … p-194)
   cat         text not null,
   sub         text default '',
   sort        int not null default 0,
@@ -112,6 +113,9 @@ alter table sessions     enable row level security;
 drop policy if exists products_public_read on products;
 create policy products_public_read on products for select using (active);
 
+-- عمود صورة الصنف: بيتضاف على الجداول الموجودة كمان، مش بس الجديدة
+alter table products add column if not exists img text;
+
 -- لا سياسات كتابة لأي جدول: كل الكتابة عبر الدوال تحت (SECURITY DEFINER).
 
 
@@ -125,7 +129,7 @@ create table if not exists login_attempts (
 create index if not exists login_attempts_scope_idx on login_attempts (scope, at desc);
 
 create or replace function _throttle(p_scope text)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 declare fails int;
 begin
   select count(*) into fails from login_attempts
@@ -136,7 +140,7 @@ begin
 end $$;
 
 create or replace function _attempt(p_scope text, p_ok boolean)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 begin
   insert into login_attempts (scope, ok) values (p_scope, p_ok);
   if p_ok then
@@ -146,7 +150,7 @@ end $$;
 
 -- ---------- مساعدات ----------
 create or replace function _sess(p_token text, p_role text default null)
-returns sessions language plpgsql security definer set search_path = public as $$
+returns sessions language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
   select * into s from sessions where token_hash = encode(digest(p_token,'sha256'),'hex');
@@ -160,7 +164,7 @@ begin
 end $$;
 
 create or replace function _new_session(p_role text, p_driver uuid)
-returns text language plpgsql security definer set search_path = public as $$
+returns text language plpgsql security definer set search_path = public, extensions as $$
 declare t text := encode(gen_random_bytes(32),'hex');
 begin
   insert into sessions (token_hash, role, driver_id)
@@ -170,7 +174,7 @@ end $$;
 
 -- ---------- الأكواد: قواعد الضعف والقواعد المشتركة ----------
 create or replace function _code_problem(p_code text)
-returns text language plpgsql security definer set search_path = public as $$
+returns text language plpgsql security definer set search_path = public, extensions as $$
 declare ph text; d text[]; i int;
 begin
   if p_code !~ '^[0-9]{4}$' then return 'الكود لازم 4 أرقام'; end if;
@@ -200,7 +204,7 @@ end $$;
 
 -- ---------- المشرف ----------
 create or replace function supervisor_state()
-returns json language sql security definer set search_path = public as $$
+returns json language sql security definer set search_path = public, extensions as $$
   select json_build_object('has_code', supervisor_code is not null,
                            'name', supervisor_name,
                            'shop_name', shop_name, 'shop_phone', shop_phone,
@@ -212,7 +216,7 @@ $$;
 
 -- أول مرة: مفيش كود. بعد كده لازم الكود القديم (لو موجود).
 create or replace function supervisor_set_code(p_new text, p_recovery text, p_old text default null)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare st settings; prob text;
 begin
   perform _throttle('code-set');
@@ -244,7 +248,7 @@ begin
 end $$;
 
 create or replace function supervisor_reset_by_recovery(p_recovery text, p_new text, p_recovery_new text)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare st settings; prob text;
 begin
   perform _throttle('code-set');
@@ -265,7 +269,7 @@ begin
 end $$;
 
 create or replace function supervisor_login(p_code text)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare st settings;
 begin
   perform _throttle('supervisor');
@@ -281,7 +285,7 @@ end $$;
 
 -- ---------- الطيار ----------
 create or replace function driver_login(p_code text)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare d drivers;
 begin
   perform _throttle('driver');
@@ -298,7 +302,7 @@ begin
 end $$;
 
 create or replace function driver_set_code(p_token text, p_new text)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions; prob text;
 begin
   s := _sess(p_token, 'driver');
@@ -311,7 +315,7 @@ end $$;
 
 -- ---------- الطلبات ----------
 create or replace function order_create(p_order jsonb, p_items jsonb)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare
   v_order uuid; v_code text; v_total numeric(10,2) := 0; v_line numeric(10,2);
   item jsonb; v_price numeric(10,2); v_pname text; v_punit text; v_pid uuid; v_qty numeric(10,3);
@@ -362,7 +366,7 @@ end $$;
 
 -- العميل بيدور على طلبه بالكود + آخر 4 أرقام من تليفونه (من غير حساب)
 create or replace function order_track(p_code text, p_phone_tail text)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare o orders; items json;
 begin
   perform _throttle('track');
@@ -382,7 +386,7 @@ begin
 end $$;
 
 create or replace function supervisor_orders(p_token text, p_status text default null)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
   s := _sess(p_token, 'supervisor');
@@ -399,7 +403,7 @@ begin
 end $$;
 
 create or replace function supervisor_assign(p_token text, p_order uuid, p_driver uuid)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
   s := _sess(p_token, 'supervisor');
@@ -409,7 +413,7 @@ begin
 end $$;
 
 create or replace function driver_orders(p_token text)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
   s := _sess(p_token, 'driver');
@@ -425,7 +429,7 @@ begin
 end $$;
 
 create or replace function driver_set_status(p_token text, p_order uuid, p_status text)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
   s := _sess(p_token, 'driver');
@@ -440,7 +444,7 @@ begin
 end $$;
 
 create or replace function supervisor_set_order_status(p_token text, p_order uuid, p_status text)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
   s := _sess(p_token, 'supervisor');
@@ -453,15 +457,16 @@ end $$;
 
 -- ---------- المشرف: المنتجات والإعدادات والطيارين ----------
 create or replace function supervisor_upsert_product(p_token text, p jsonb)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions; pid uuid;
 begin
   s := _sess(p_token, 'supervisor');
   pid := nullif(p->>'id','')::uuid;
   if pid is null then
-    insert into products (name, price, unit, cat, sub, sort, active)
+    insert into products (name, price, unit, cat, sub, sort, active, img)
     values (p->>'name', (p->>'price')::numeric, coalesce(p->>'unit','قطعة'),
-            p->>'cat', coalesce(p->>'sub',''), coalesce((p->>'sort')::int,0), coalesce((p->>'active')::boolean,true))
+            p->>'cat', coalesce(p->>'sub',''), coalesce((p->>'sort')::int,0),
+            coalesce((p->>'active')::boolean,true), nullif(p->>'img',''))
     returning id into pid;
   else
     update products set name = coalesce(p->>'name', name),
@@ -469,14 +474,15 @@ begin
                         unit = coalesce(p->>'unit', unit),
                         cat = coalesce(p->>'cat', cat),
                         sub = coalesce(p->>'sub', sub),
-                        active = coalesce((p->>'active')::boolean, active)
+                        active = coalesce((p->>'active')::boolean, active),
+                        img = coalesce(nullif(p->>'img',''), img)
      where id = pid;
   end if;
   return json_build_object('id', pid);
 end $$;
 
 create or replace function supervisor_save_settings(p_token text, p jsonb)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
   s := _sess(p_token, 'supervisor');
@@ -494,7 +500,7 @@ begin
 end $$;
 
 create or replace function supervisor_add_driver(p_token text, p_name text, p_phone text, p_temp_code text)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions; did uuid; prob text;
 begin
   s := _sess(p_token, 'supervisor');
@@ -507,7 +513,7 @@ begin
 end $$;
 
 create or replace function supervisor_set_driver(p_token text, p_id uuid, p jsonb)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions; prob text;
 begin
   s := _sess(p_token, 'supervisor');
@@ -524,7 +530,7 @@ begin
 end $$;
 
 create or replace function supervisor_drivers(p_token text)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
   s := _sess(p_token, 'supervisor');
@@ -538,7 +544,7 @@ end $$;
 -- ---------- التقارير ----------
 -- كل الأرقام من الطلبات الحقيقية. الحساب هنا مش في الواجهة.
 create or replace function supervisor_report(p_token text)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions; r json;
 begin
   s := _sess(p_token, 'supervisor');
@@ -632,3 +638,45 @@ grant execute on function supervisor_add_driver(text, text, text, text) to anon,
 grant execute on function supervisor_set_driver(text, uuid, jsonb) to anon, authenticated;
 grant execute on function supervisor_drivers(text) to anon, authenticated;
 grant execute on function supervisor_report(text) to anon, authenticated;
+
+-- ---------- إضافة: كل الأصناف للمشرف + تغيير الكود بجلسة صحيحة ----------
+create or replace function supervisor_products(p_token text)
+returns json language plpgsql security definer set search_path = public as $$
+declare s sessions;
+begin
+  s := _sess(p_token, 'supervisor');
+  return coalesce((
+    select json_agg(json_build_object(
+      'id', id, 'name', name, 'price', price, 'unit', unit, 'cat', cat,
+      'sub', sub, 'sort', sort, 'active', active, 'img', img) order by sort)
+    from products
+  ), '[]'::json);
+end $$;
+grant execute on function supervisor_products(text) to anon, authenticated;
+
+create or replace function supervisor_change_code(p_token text, p_new text, p_recovery_new text)
+returns json language plpgsql security definer set search_path = public as $$
+declare s sessions; prob text;
+begin
+  s := _sess(p_token, 'supervisor');      -- الجلسة هي الإذن هنا
+  perform _throttle('code-set');
+  prob := _code_problem(p_new);
+  if prob is not null then
+    perform _attempt('code-set', false);
+    raise exception '%', prob using errcode = '22023';
+  end if;
+  update settings
+     set supervisor_code = crypt(p_new, gen_salt('bf')),
+         supervisor_recovery = crypt(upper(p_recovery_new), gen_salt('bf')),
+         updated_at = now()
+   where id = 1;
+  perform _attempt('code-set', true);
+  delete from sessions;                   -- كل الجلسات القديمة بتبطل
+  return json_build_object('ok', true);
+end $$;
+grant execute on function supervisor_change_code(text, text, text) to anon, authenticated;
+
+revoke all on function supervisor_products(text) from public;
+revoke all on function supervisor_change_code(text, text, text) from public;
+grant execute on function supervisor_products(text) to anon, authenticated;
+grant execute on function supervisor_change_code(text, text, text) to anon, authenticated;
