@@ -339,6 +339,9 @@ function go(r, fromPop) {
   if (!fromPop) { try { history.pushState({ r: r }, '', '#' + r); } catch (e) {} }
 }
 window.addEventListener('popstate', function (e) {
+  /* الرجوع بيقفل الشيت اللي مفتوح الأول (مراجعة → سلة → الشاشة) */
+  if (reviewOpen) { reviewOpen = false; paintCartSheet(); return; }
+  if (cartOpen) { closeCart(true); return; }
   const r = (e.state && e.state.r) || 'cust';
   go(r, true);
 });
@@ -1053,8 +1056,18 @@ async function paintDrv() {
    السلة
    ============================================================ */
 let cartOpen = false;
-function openCart() { cartOpen = true; paintCartSheet(); }
-function closeCart() { cartOpen = false; const el = $('#cartSheet'); if (el) el.remove(); const sc = $('#scrim'); if (sc) sc.remove(); }
+let sheetPushed = false;
+function openCart() {
+  cartOpen = true; paintCartSheet();
+  try { history.pushState({ sheet: 'cart' }, '', '#cart'); sheetPushed = true; } catch (e) {}
+}
+function closeCart(fromPop) {
+  cartOpen = false; reviewOpen = false;
+  const el = $('#cartSheet'); if (el) el.remove();
+  const sc = $('#scrim'); if (sc) sc.remove();
+  if (!fromPop && sheetPushed) { sheetPushed = false; try { history.back(); } catch (e) {} }
+  else sheetPushed = false;
+}
 
 function paintCartSheet() {
   const DF = loadDraftFields();
@@ -1272,7 +1285,14 @@ document.addEventListener('click', async e => {
     await paintDrv();
     return;
   }
-  if (t.id === 'placeOrder') { const d = collectDraft(); if (d) { draft = d; reviewOpen = true; paintCartSheet(); } return; }
+  if (t.id === 'placeOrder') {
+    const d = collectDraft();
+    if (d) {
+      draft = d; reviewOpen = true; paintCartSheet();
+      try { history.pushState({ sheet: 'review' }, '', '#review'); } catch (e) {}
+    }
+    return;
+  }
   if (t.id === 'confirmOrder') { placeOrder(); return; }
   if (t.id === 'editOrder') { reviewOpen = false; paintCartSheet(); return; }
   const prodEl = t.closest('[data-prod]');

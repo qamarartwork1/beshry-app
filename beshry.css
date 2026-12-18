@@ -150,7 +150,7 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .prow{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:2px}
 .price{font-family:var(--bm-font-display);font-weight:800;font-size:19px;line-height:24px;letter-spacing:-.3px;color:var(--bm-navy);font-variant-numeric:tabular-nums}
 .price small{font-family:var(--bm-font-body);font-weight:400;color:var(--bm-gold-text);font-size:12px;margin-inline-start:3px}
-.add{width:44px;height:44px;border-radius:var(--bm-r-pill);background:var(--bm-gold);color:var(--bm-black);
+.add{width:44px;height:44px;flex:0 0 44px;min-width:44px;border-radius:var(--bm-r-pill);background:var(--bm-gold);color:var(--bm-black);
   font-size:24px;font-weight:700;line-height:1;display:grid;place-items:center;transition:transform .14s var(--bm-ease),background .14s var(--bm-ease)}
 .add:active{background:var(--bm-gold-press);transform:scale(.94)}
 .step{display:flex;flex-direction:row-reverse;align-items:center;gap:0;background:var(--bm-gold-soft);border-radius:var(--bm-r-pill);overflow:hidden;height:44px}
