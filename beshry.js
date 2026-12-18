@@ -576,6 +576,7 @@ function screenCust() {
   });
   return `
   <div class="wrap">
+    ${window.__STALE ? '<div style="margin:10px 0 0;padding:8px 12px;border-radius:12px;background:#FFF4D6;border:1px solid #E5A812;font-size:13px;color:#5A5347;text-align:center">بآخر تحديث محفوظ على الجهاز — بنحدّث أول ما الشبكة ترجع</div>' : ''}
     <div class="hdrbar">
       <header class="hdr">
         <div class="hdr-lock">
@@ -823,6 +824,31 @@ function screenSkeleton() {
   </div>`;
 }
 
+/* ===== كاش آخر كتالوج ناجح =====
+   الشاشة ممنوع تقف على السكيلتون: بنعرض آخر كتالوج اتحمّل بنجاح من الجهاز
+   فورًا، وبنحدّث من القاعدة في الخلفية. لو الشبكة علّقت، العميل لسه شايف
+   الأصناف والأسعار. لو مفيش كاش خالص، بتظهر شاشة «مفيش اتصال». */
+const BOOT_CACHE_KEY = 'beshry_boot_cache_v1';
+function saveBootCache(prods) {
+  try {
+    const slim = (prods || []).map(function (p) {
+      return { id: p.id, name: p.name, price: p.price, offer_price: p.offer_price, unit: p.unit,
+               cat: p.cat, sub: p.sub, sort: p.sort, img: p.img, active: true };
+    });
+    const set = SET ? { shop_name: SET.shop_name, shop_phone: SET.shop_phone, slogan: SET.slogan,
+                        free_delivery: SET.free_delivery, free_delivery_until: SET.free_delivery_until,
+                        free_delivery_note: SET.free_delivery_note } : null;
+    localStorage.setItem(BOOT_CACHE_KEY, JSON.stringify({ at: Date.now(), set: set, prods: slim }));
+  } catch (e) {}
+}
+function loadBootCache() {
+  try {
+    const r = JSON.parse(localStorage.getItem(BOOT_CACHE_KEY) || 'null');
+    if (r && r.prods && r.prods.length) return r;
+  } catch (e) {}
+  return null;
+}
+
 /* رقم المحل: من القاعدة لو متاحة، وإلا آخر رقم محفوظ على الجهاز */
 function shopPhone() {
   if (SET && SET.shop_phone) return SET.shop_phone;
@@ -867,8 +893,13 @@ async function render() {
   if (route === 'login') app.innerHTML = screenLogin();
   else if (route === 'cust') {
     if (!window.__PRODS) app.innerHTML = screenSkeleton();
-    try { window.__PRODS = await API.products(); }
-    catch (e) { window.__PRODS = null; app.innerHTML = screenOffline(); return; }
+    try {
+      const fresh = await API.products();
+      if (fresh && fresh.length) { window.__PRODS = fresh; window.__STALE = false; saveBootCache(fresh); }
+    } catch (e) {
+      if (!window.__PRODS) { app.innerHTML = screenOffline(); return; }
+      window.__STALE = true;   /* الكاش اللي على الشاشة بيفضل مكانه */
+    }
     app.innerHTML = screenCust();
   }
   else if (route === 'track') { const o = trackOrder || (lastOrderId ? await API.order(lastOrderId) : null); app.innerHTML = o ? screenTrack(o) : emptyState('receipt', 'الطلب مش موجود', 'اتأكد من الكود وآخر ٤ أرقام من تليفونك'); }
@@ -1729,8 +1760,20 @@ function cleanupLocalLeftovers() {
 
 async function boot() {
   cleanupLocalLeftovers();
-  /* السكيليتون بيظهر على طول بدل السبلاش الثابت — أول حاجة المستخدم يشوفها */
-  try { const app0 = document.getElementById('app'); if (app0) app0.innerHTML = screenSkeleton(); } catch (e) {}
+  /* أول حاجة: لو فيه كتالوج محفوظ على الجهاز، بنرسمه على طول قبل أي طلب شبكة.
+     السكيلتون بيظهر بس لما مفيش كاش خالص. */
+  const app0 = document.getElementById('app');
+  const bootCache = loadBootCache();
+  if (bootCache) {
+    try {
+      if (bootCache.set) SET = Object.assign({}, SET, bootCache.set);
+      window.__PRODS = bootCache.prods;
+      window.__STALE = true;
+      if (app0) app0.innerHTML = screenCust();
+    } catch (e) {}
+  } else {
+    try { if (app0) app0.innerHTML = screenSkeleton(); } catch (e) {}
+  }
   try {
     window.__MODE = await API.probe();
     window.__LOCAL = (window.__MODE === 'local');
