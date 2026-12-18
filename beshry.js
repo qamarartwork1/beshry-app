@@ -1756,6 +1756,10 @@ async function boot() {
   else if (session && session.role === 'driver') route = 'drv';
   else route = 'cust';
   await render();
+  /* لو الصفحة طلعت «مفيش اتصال»، أول ما النت يرجع بنعيد التحميل لوحدنا */
+  if (window.__LOCAL) {
+    window.addEventListener('online', function () { location.reload(); }, { once: true });
+  }
   if (route === 'sup' || route === 'drv') startPolling();
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     navigator.serviceWorker.register('beshry-sw.js').catch(() => {});

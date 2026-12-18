@@ -126,8 +126,33 @@ function sbDeviceId() {
   } catch (e) { return 'no-storage'; }
 }
 
+/* ===== مهلة على طلبات القاعدة =====
+   المشكلة: من غير مهلة، لو نت التليفون علّق الطلب بيفضل مفتوح، والصفحة تقعد على
+   السكيلتون للأبد ومفيش شاشة «مفيش اتصال». الحل: 8 ثواني للمحاولة، محاولة تانية
+   أوتوماتيك، وبعدها فشل واضح يودّي على شاشة «مفيش اتصال» بزرار «حاول تاني». */
+const SB_TIMEOUT_MS = 8000;
+
+async function sbFetch(url, opts) {
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ctl = (typeof AbortController === 'function') ? new AbortController() : null;
+    const timer = ctl ? setTimeout(function () { ctl.abort(); }, SB_TIMEOUT_MS) : null;
+    try {
+      return await fetch(url, ctl ? Object.assign({}, opts, { signal: ctl.signal }) : opts);
+    } catch (e) {
+      lastErr = e;
+      if (attempt === 0) await new Promise(function (r) { setTimeout(r, 400); });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+  const err = new Error('network-timeout');
+  err.cause = lastErr;
+  throw err;
+}
+
 async function sbRpc(fn, args) {
-  const res = await fetch(SB_URL + '/rest/v1/rpc/' + fn, {
+  const res = await sbFetch(SB_URL + '/rest/v1/rpc/' + fn, {
     method: 'POST',
     headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json',
                'x-device-id': sbDeviceId() },
@@ -146,7 +171,7 @@ async function sbRpc(fn, args) {
 }
 
 async function sbSelect(path) {
-  const res = await fetch(SB_URL + '/rest/v1/' + path, {
+  const res = await sbFetch(SB_URL + '/rest/v1/' + path, {
     headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
   });
   const txt = await res.text();
