@@ -16,18 +16,20 @@ create table if not exists settings (
   shop_name         text not null default 'بشري ماركت',
   shop_phone        text not null default '',
   shop_email        text not null default '',   -- إيميل المحل
+  slogan            text not null default '',   -- الشعار تحت اسم المحل
   supervisor_name   text not null default '',
   supervisor_phone  text not null default '',
   supervisor_code   text,                       -- bcrypt hash
   supervisor_recovery text,                     -- bcrypt hash of the 12-char recovery code
-  free_delivery     boolean not null default true,
+  free_delivery     boolean not null default false,   -- مفيش عرض توصيل من الأول
   free_delivery_until date,
-  free_delivery_note text default 'التوصيل مجاني لفترة محدودة',
+  free_delivery_note text default '',
   updated_at        timestamptz not null default now()
 );
 insert into settings (id) values (1) on conflict (id) do nothing;
 
 alter table settings add column if not exists shop_email text not null default '';
+alter table settings add column if not exists slogan text not null default '';
 
 create table if not exists products (
   id          uuid primary key default extensions.gen_random_uuid(),
@@ -261,6 +263,7 @@ returns json language sql security definer set search_path = public, extensions 
      اسم المشرف بييجي من supervisor_login (بجلسة) مش من الدالة المفتوحة دي. */
   select json_build_object('has_code', supervisor_code is not null,
                            'shop_name', shop_name, 'shop_phone', shop_phone, 'shop_email', shop_email,
+                           'slogan', slogan,
                            'free_delivery', free_delivery,
                            'free_delivery_until', free_delivery_until,
                            'free_delivery_note', free_delivery_note)
@@ -567,6 +570,7 @@ begin
     shop_name = coalesce(p->>'shop_name', shop_name),
     shop_phone = coalesce(p->>'shop_phone', shop_phone),
     shop_email = coalesce(p->>'shop_email', shop_email),
+    slogan = coalesce(p->>'slogan', slogan),
     supervisor_name = coalesce(p->>'supervisor_name', supervisor_name),
     supervisor_phone = coalesce(p->>'supervisor_phone', supervisor_phone),
     free_delivery = coalesce((p->>'free_delivery')::boolean, free_delivery),

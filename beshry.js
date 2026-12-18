@@ -614,7 +614,7 @@ function screenAbout() {
     <button class="back" data-go="cust">‹ رجوع للأصناف</button>
     <div class="about-card">
       <img class="about-logo" src="logo-full.webp" alt="بازار — بشري">
-      <p class="about-slogan">كل اللي ناقصك، على بابك</p>
+      <p class="about-slogan">${esc(SET.slogan || 'كل اللي ناقصك، على بابك')}</p>
       <div class="lrow"><span>المحل</span><b>${esc(SET.shop_name)}</b></div>
       ${SET.shop_phone ? `<div class="lrow"><span>التليفون</span><b dir="ltr">${esc(SET.shop_phone)}</b></div>` : ''}
       <div class="lrow"><span>النسخة</span><b>${esc(APP_VERSION)}</b></div>
@@ -821,7 +821,7 @@ async function paintDrv() {
           <b class="otot">${money(o.total)} ج.م</b>
           <a class="btn sm ghost" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.address)}" target="_blank" rel="noopener">الخريطة</a>
           <a class="btn sm ghost" href="tel:${esc(o.customer_phone)}">اتصل</a>
-          <a class="btn sm ghost" href="${waChat(o.customer_phone, 'أهلاً، أنا طيار بشري ماركت ومعايا طلبك ' + o.code)}" target="_blank" rel="noopener">واتساب</a>
+          <a class="btn sm ghost" href="${waChat(o.customer_phone, 'أهلاً، أنا طيار ' + (SET.shop_name || '') + ' ومعايا طلبك ' + o.code)}" target="_blank" rel="noopener">واتساب</a>
           ${preview
             ? `<button class="btn sm primary" disabled>${o.status === 'assigned' ? 'استلمت من المحل' : 'سلّمت'}</button>`
             : (o.status === 'assigned' ? `<button class="btn sm primary" data-drv="onway" data-id="${o.id}">استلمت من المحل</button>`
