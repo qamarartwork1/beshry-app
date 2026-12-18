@@ -429,7 +429,6 @@ function screenCust() {
       ${hdrSkyline()}
       <div class="hdr-rule"></div>
     </div>
-    ${localNote()}
     <div class="quick">${againChip(prods)}${freeChip()}</div>
     <div class="search"><span class="sico">${ICO.search}</span><input id="q" placeholder="بتدور على إيه؟ لبن، أرز، شيبسي…" value="${esc(ui.q)}"></div>
     <div class="tiles">
@@ -547,7 +546,6 @@ function screenSup() {
       ${hdrSkyline()}
       <div class="hdr-rule"></div>
     </div>
-    ${localNote()}
     <div class="tabs">
       <button class="tab ${ui.supTab === 'orders' ? 'on' : ''}" data-tab="orders"><span class="t-ico">${ICO.receipt}</span>الطلبات</button>
       <button class="tab ${ui.supTab === 'drivers' ? 'on' : ''}" data-tab="drivers"><span class="t-ico">${ICO.bike}</span>الطيارين</button>
@@ -646,13 +644,34 @@ function screenDrv() {
       </header>
       <div class="hdr-rule"></div>
     </div>
-    ${localNote()}
     <div id="drvBody"><div class="empty">بيحمّل…</div></div>
   </div>`;
 }
 
-function localNote() {
-  return window.__LOCAL ? '<div class="local-note">نسخة معاينة محلية — البيانات على الجهاز ده بس</div>' : '';
+/* شاشة «مفيش اتصال» — بدل أي شاشة تانية لما القاعدة مش متاحة. مفيش أرقام أصناف ولا أسعار. */
+function screenOffline() {
+  return `
+  <div class="wrap narrow">
+    <div class="hdrbar">
+      <header class="hdr center">
+        <div class="hdr-lock">
+          <img class="hdr-logo" src="logo-eagle.webp" alt="${esc(SET.shop_name || 'بشري ماركت')}">
+          <div class="hdr-txt">
+            <b class="hdr-name">${esc(SET.shop_name || 'بشري ماركت')}</b>
+          </div>
+        </div>
+      </header>
+      ${hdrSkyline()}
+      <div class="hdr-rule"></div>
+    </div>
+    <div class="card off-card">
+      <span class="off-ico">${ICO.pin}</span>
+      <h1 class="q">مفيش اتصال</h1>
+      <p class="sub">التطبيق مش قادر يوصل لبيانات المحل دلوقتي. اتأكد من النت وجرّب تاني.</p>
+      <button class="btn primary wide" id="retryBtn" style="margin-top:14px">حاول تاني</button>
+      <p class="tiny">سلة الطلبات اللي على جهازك محفوظة زي ما هي، وهترجع لما الاتصال يرجع.</p>
+    </div>
+  </div>`;
 }
 
 /* ============================================================
@@ -660,6 +679,7 @@ function localNote() {
    ============================================================ */
 async function render() {
   const app = $('#app');
+  if (window.__LOCAL) { app.innerHTML = screenOffline(); return; }
   if (route === 'login') app.innerHTML = screenLogin();
   else if (route === 'cust') { window.__PRODS = await API.products(); app.innerHTML = screenCust(); }
   else if (route === 'track') { const o = trackOrder || (lastOrderId ? await API.order(lastOrderId) : null); app.innerHTML = o ? screenTrack(o) : '<div class="empty">الطلب مش موجود</div>'; }
@@ -984,6 +1004,7 @@ document.addEventListener('click', async e => {
     go(goEl.dataset.go);
     return;
   }
+  if (t.id === 'retryBtn') { location.reload(); return; }
   if (t.closest('[data-logout]')) { preview = false; clearSession(); ui.supTab = 'orders'; ui.filter = 'all'; go('cust'); return; }
   if (t.closest('[data-preview]')) { preview = true; route = 'drv'; render(); window.scrollTo(0, 0); startPolling(); return; }
   if (t.closest('[data-exitprev]')) { preview = false; route = 'sup'; render(); window.scrollTo(0, 0); return; }

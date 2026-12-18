@@ -459,3 +459,11 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .custfoot .cf .lock{display:inline-flex}
 .custfoot .cf svg{width:15px;height:15px}
 .wrap{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+
+/* ---------- شاشة مفيش اتصال ---------- */
+.off-card{margin-top:18px;text-align:center;padding:26px 20px}
+.off-ico{display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;
+  border-radius:50%;background:var(--bm-gold-soft);color:var(--bm-gold-text);margin-bottom:12px}
+.off-ico svg{width:26px;height:26px}
+.off-card .q{margin:0 0 8px}
+.off-card .sub{margin:0;color:var(--bm-muted);font-size:14.5px;line-height:1.7}
