@@ -27,7 +27,7 @@ create table if not exists settings (
 insert into settings (id) values (1) on conflict (id) do nothing;
 
 create table if not exists products (
-  id          uuid primary key default gen_random_uuid(),
+  id          uuid primary key default extensions.gen_random_uuid(),
   name        text not null,
   price       numeric(10,2) not null check (price >= 0),
   unit        text not null default 'قطعة',
@@ -44,7 +44,7 @@ create index if not exists products_cat_idx on products (cat, sort) where active
 create index if not exists products_active_idx on products (active);
 
 create table if not exists drivers (
-  id            uuid primary key default gen_random_uuid(),
+  id            uuid primary key default extensions.gen_random_uuid(),
   name          text not null,
   phone         text default '',
   code_hash     text,                            -- bcrypt hash, null until the supervisor issues a temp code
@@ -56,7 +56,7 @@ create table if not exists drivers (
 create index if not exists drivers_active_idx on drivers (active);
 
 create table if not exists orders (
-  id             uuid primary key default gen_random_uuid(),
+  id             uuid primary key default extensions.gen_random_uuid(),
   code           text unique not null,           -- B-1001 style, what the customer keeps
   customer_name  text not null,
   customer_phone text not null,
@@ -80,7 +80,7 @@ create index if not exists orders_driver_idx on orders (driver_id, status);
 create index if not exists orders_phone_idx on orders (customer_phone);
 
 create table if not exists order_items (
-  id         uuid primary key default gen_random_uuid(),
+  id         uuid primary key default extensions.gen_random_uuid(),
   order_id   uuid not null references orders(id) on delete cascade,
   product_id uuid references products(id) on delete set null,
   name       text not null,
@@ -141,12 +141,14 @@ revoke all on schema private from public, anon, authenticated;
 create table if not exists login_attempts (
   id       bigserial primary key,
   scope    text not null,             -- supervisor | driver | code-set | track
-  src      text not null default '',  -- مصدر المحاولة (IP/جهاز) — القفل عليه مش على الدور
+  src      text not null default '',  -- مصدر المحاولة (IP/جهاز)
+  key      text not null default '',  -- مفتاح القفل: جهاز/تليفون/كود تتبع
   ok       boolean not null,
   at       timestamptz not null default now()
 );
 alter table login_attempts add column if not exists src text not null default '';
-create index if not exists login_attempts_scope_idx on login_attempts (scope, src, at desc);
+alter table login_attempts add column if not exists key text not null default '';
+create index if not exists login_attempts_scope_idx on login_attempts (scope, key, at desc);
 
 /* مصدر المحاولة: أول IP في الهيدر، وإلا معرّف الجهاز اللي التطبيق بيبعته، وإلا unknown */
 create or replace function private._src()
@@ -163,24 +165,25 @@ begin
     'unknown');
 end $$;
 
-create or replace function private._throttle(p_scope text)
+/* p_key = مفتاح القفل (جهاز/تليفون/كود). لو مجاش، بنستخدم مصدر الطلب. */
+create or replace function private._throttle(p_scope text, p_key text default null)
 returns void language plpgsql security definer set search_path = public, extensions as $$
-declare fails int; v_src text := private._src();
+declare fails int; v_key text := coalesce(nullif(p_key,''), private._src());
 begin
   select count(*) into fails from login_attempts
-   where scope = p_scope and src = v_src and ok = false and at > now() - interval '15 minutes';
+   where scope = p_scope and key = v_key and ok = false and at > now() - interval '15 minutes';
   if fails >= 5 then
     raise exception 'too-many-attempts' using errcode = '42900';
   end if;
 end $$;
 
-create or replace function private._attempt(p_scope text, p_ok boolean)
+create or replace function private._attempt(p_scope text, p_ok boolean, p_key text default null)
 returns void language plpgsql security definer set search_path = public, extensions as $$
-declare v_src text := private._src();
+declare v_key text := coalesce(nullif(p_key,''), private._src());
 begin
-  insert into login_attempts (scope, src, ok) values (p_scope, v_src, p_ok);
+  insert into login_attempts (scope, src, key, ok) values (p_scope, private._src(), v_key, p_ok);
   if p_ok then
-    delete from login_attempts where scope = p_scope and src = v_src and ok = false;
+    delete from login_attempts where scope = p_scope and key = v_key and ok = false;
   end if;
 end $$;
 
@@ -189,7 +192,7 @@ create or replace function private._sess(p_token text, p_role text default null)
 returns sessions language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
-  select * into s from sessions where token_hash = encode(digest(p_token,'sha256'),'hex');
+  select * into s from sessions where token_hash = encode(extensions.digest(p_token,'sha256'),'hex');
   if not found then raise exception 'session-invalid' using errcode = '28000'; end if;
   if s.expires_at < now() then
     delete from sessions where token_hash = s.token_hash;
@@ -201,10 +204,10 @@ end $$;
 
 create or replace function private._new_session(p_role text, p_driver uuid)
 returns text language plpgsql security definer set search_path = public, extensions as $$
-declare t text := encode(gen_random_bytes(32),'hex');
+declare t text := encode(extensions.gen_random_bytes(32),'hex');
 begin
   insert into sessions (token_hash, role, driver_id)
-  values (encode(digest(t,'sha256'),'hex'), p_role, p_driver);
+  values (encode(extensions.digest(t,'sha256'),'hex'), p_role, p_driver);
   return t;
 end $$;
 
@@ -228,11 +231,11 @@ begin
   -- الرسالة عامة عن قصد: الدالة دي مش مكشوفة للـanon، وأي رسالة مفصّلة
   -- بتبقى أداة تخمين. القرار هنا كفاية للمشرف وقت ما يحدد كود.
   if exists (select 1 from settings where id = 1 and supervisor_code is not null
-             and supervisor_code = crypt(p_code, supervisor_code)) then
+             and supervisor_code = extensions.crypt(p_code, supervisor_code)) then
     return 'الكود ده مش مسموح، اختار غيره';
   end if;
   if exists (select 1 from drivers where code_hash is not null
-             and code_hash = crypt(p_code, code_hash)) then
+             and code_hash = extensions.crypt(p_code, code_hash)) then
     return 'الكود ده مش مسموح، اختار غيره';
   end if;
   return null;
@@ -260,7 +263,7 @@ begin
 
   -- لو فيه كود متعيّن، لازم الكود القديم يتبعت ويطابق. مش شرط على وجوده وبس.
   if st.supervisor_code is not null then
-    if p_old is null or st.supervisor_code <> crypt(p_old, st.supervisor_code) then
+    if p_old is null or st.supervisor_code <> extensions.crypt(p_old, st.supervisor_code) then
       perform private._attempt('code-set', false);
       raise exception 'wrong-code' using errcode = '28000';
     end if;
@@ -273,8 +276,8 @@ begin
   end if;
 
   update settings
-     set supervisor_code = crypt(p_new, gen_salt('bf')),
-         supervisor_recovery = crypt(upper(p_recovery), gen_salt('bf')),
+     set supervisor_code = extensions.crypt(p_new, extensions.gen_salt('bf')),
+         supervisor_recovery = extensions.crypt(upper(p_recovery), extensions.gen_salt('bf')),
          updated_at = now()
    where id = 1;
 
@@ -289,14 +292,14 @@ declare st settings; prob text;
 begin
   perform private._throttle('code-set');
   select * into st from settings where id = 1;
-  if st.supervisor_recovery is null or st.supervisor_recovery <> crypt(upper(p_recovery), st.supervisor_recovery) then
+  if st.supervisor_recovery is null or st.supervisor_recovery <> extensions.crypt(upper(p_recovery), st.supervisor_recovery) then
     perform private._attempt('code-set', false);
     raise exception 'wrong-recovery' using errcode = '28000';
   end if;
   prob := private._code_problem(p_new);
   if prob is not null then raise exception '%', prob using errcode = '22023'; end if;
-  update settings set supervisor_code = crypt(p_new, gen_salt('bf')),
-                      supervisor_recovery = crypt(upper(p_recovery_new), gen_salt('bf')),
+  update settings set supervisor_code = extensions.crypt(p_new, extensions.gen_salt('bf')),
+                      supervisor_recovery = extensions.crypt(upper(p_recovery_new), extensions.gen_salt('bf')),
                       updated_at = now()
   where id = 1;
   perform private._attempt('code-set', true);
@@ -310,7 +313,7 @@ declare st settings;
 begin
   perform private._throttle('supervisor');
   select * into st from settings where id = 1;
-  if st.supervisor_code is null or st.supervisor_code <> crypt(p_code, st.supervisor_code) then
+  if st.supervisor_code is null or st.supervisor_code <> extensions.crypt(p_code, st.supervisor_code) then
     perform private._attempt('supervisor', false);
     raise exception 'wrong-code' using errcode = '28000';
   end if;
@@ -326,7 +329,7 @@ declare d drivers;
 begin
   perform private._throttle('driver');
   select * into d from drivers
-   where active and code_hash is not null and code_hash = crypt(p_code, code_hash) limit 1;
+   where active and code_hash is not null and code_hash = extensions.crypt(p_code, code_hash) limit 1;
   if not found then
     perform private._attempt('driver', false);
     raise exception 'wrong-code' using errcode = '28000';
@@ -344,7 +347,7 @@ begin
   s := private._sess(p_token, 'driver');
   prob := private._code_problem(p_new);
   if prob is not null then raise exception '%', prob using errcode = '22023'; end if;
-  update drivers set code_hash = crypt(p_new, gen_salt('bf')), must_change = false where id = s.driver_id;
+  update drivers set code_hash = extensions.crypt(p_new, extensions.gen_salt('bf')), must_change = false where id = s.driver_id;
   delete from sessions where driver_id = s.driver_id and token_hash <> s.token_hash;
   return json_build_object('ok', true);
 end $$;
@@ -391,6 +394,9 @@ begin
       select p.id, p.name, p.price, p.unit into v_pid, v_pname, v_price, v_punit
         from products p where p.img = v_ref and p.active;
     end if;
+    if v_pname is null then
+      raise exception 'product-unknown: %', v_ref using errcode = '22023';
+    end if;
     if v_pname is null then raise exception 'product-unavailable' using errcode = '22023'; end if;
 
     v_qty := coalesce((item->>'qty')::numeric, 0);
@@ -412,16 +418,16 @@ create or replace function order_track(p_code text, p_phone_tail text)
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare o orders; items json;
 begin
-  perform private._throttle('track');
+  perform private._throttle('track', coalesce(p_code,'') || ':' || right(coalesce(p_phone_tail,''), 4));
   select * into o from orders
    where code = upper(trim(p_code))
      and right(regexp_replace(customer_phone,'\D','','g'), 4)
        = right(regexp_replace(coalesce(p_phone_tail,''),'\D','','g'), 4);
   if not found then
-    perform private._attempt('track', false);
+    perform private._attempt('track', false, coalesce(p_code,'') || ':' || right(coalesce(p_phone_tail,''), 4));
     return null;
   end if;
-  perform private._attempt('track', true);
+  perform private._attempt('track', true, coalesce(p_code,'') || ':' || right(coalesce(p_phone_tail,''), 4));
   select json_agg(json_build_object('name', name, 'qty', qty, 'line_total', line_total)) into items
     from order_items where order_id = o.id;
   return json_build_object('id', o.id, 'code', o.code, 'status', o.status, 'total', o.total,
@@ -555,7 +561,7 @@ begin
   prob := private._code_problem(p_temp_code);
   if prob is not null then raise exception '%', prob using errcode = '22023'; end if;
   insert into drivers (name, phone, code_hash, must_change)
-  values (p_name, coalesce(p_phone,''), crypt(p_temp_code, gen_salt('bf')), true)
+  values (p_name, coalesce(p_phone,''), extensions.crypt(p_temp_code, extensions.gen_salt('bf')), true)
   returning id into did;
   return json_build_object('id', did);
 end $$;
@@ -568,7 +574,7 @@ begin
   if p ? 'temp_code' then
     prob := private._code_problem(p->>'temp_code');
     if prob is not null then raise exception '%', prob using errcode = '22023'; end if;
-    update drivers set code_hash = crypt(p->>'temp_code', gen_salt('bf')), must_change = true where id = p_id;
+    update drivers set code_hash = extensions.crypt(p->>'temp_code', extensions.gen_salt('bf')), must_change = true where id = p_id;
   end if;
   update drivers set
     phone = coalesce(p->>'phone', phone),
@@ -665,6 +671,12 @@ alter table login_attempts enable row level security;
 -- المساعدات بقت في private ومش مكشوفة: لا anon ولا authenticated ولا public
 revoke all on schema private from public, anon, authenticated;
 revoke all on all functions in schema private from public, anon, authenticated;
+revoke all on function private._code_problem(text) from public, anon, authenticated;
+revoke all on function private._throttle(text, text) from public, anon, authenticated;
+revoke all on function private._attempt(text, boolean, text) from public, anon, authenticated;
+revoke all on function private._new_session(text, uuid) from public, anon, authenticated;
+revoke all on function private._sess(text, text) from public, anon, authenticated;
+revoke all on function private._src() from public, anon, authenticated;
 grant usage on schema private to postgres;
 -- مسح النسخ القديمة من public (لو كانت متعملة قبل كده)
 drop function if exists public._sess(text, text);
@@ -719,8 +731,8 @@ begin
     raise exception '%', prob using errcode = '22023';
   end if;
   update settings
-     set supervisor_code = crypt(p_new, gen_salt('bf')),
-         supervisor_recovery = crypt(upper(p_recovery_new), gen_salt('bf')),
+     set supervisor_code = extensions.crypt(p_new, extensions.gen_salt('bf')),
+         supervisor_recovery = extensions.crypt(upper(p_recovery_new), extensions.gen_salt('bf')),
          updated_at = now()
    where id = 1;
   perform private._attempt('code-set', true);
