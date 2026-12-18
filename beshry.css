@@ -532,3 +532,59 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .drvacts .btn{white-space:nowrap;min-height:44px;height:44px}
 .drvacts .code{white-space:nowrap}
 .drvacts .pinput{flex:1 1 130px;min-width:110px}
+
+/* ==========================================================
+   نظام التصميم — توكنز واحدة لكل الشاشات
+   شبكة ٤ · ٦ أحجام خط · ٣ ظلال · ٣ حواف · حركة واحدة
+   ========================================================== */
+:root{
+  --fs-1:12px; --fs-2:13.5px; --fs-3:15px; --fs-4:17px; --fs-5:21px; --fs-6:28px;
+  --lh-body:1.75; --lh-head:1.3;
+  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:20px; --s-6:24px; --s-8:32px;
+  --sh-1:0 1px 2px rgba(6,27,41,.05);
+  --sh-2:0 2px 8px rgba(6,27,41,.07), 0 10px 24px rgba(6,27,41,.06);
+  --sh-3:0 8px 32px rgba(6,27,41,.20);
+  --t:160ms;
+}
+
+/* الوردمارك في الهيدر — مسارات، مش نص */
+.hdr-wm{display:block;min-width:0}
+.hdr-wm svg{height:26px;width:auto;display:block;color:var(--bm-cream)}
+.hdr.sm .hdr-wm svg{height:18px}
+.hdr.center .hdr-wm svg{height:30px}
+@media (max-width:360px){ .hdr-wm svg{height:23px} }
+
+/* التابات: مفيش قص ولا تمرير أفقي عند ٣٦٠ */
+.tabs{overflow:hidden}
+.tab{min-width:0;padding:0 4px}
+@media (max-width:400px){
+  .tab{font-size:13px;gap:4px}
+  .tab svg{width:16px;height:16px}
+}
+
+/* كروت الأصناف: إطار صورة ثابت، سعر أعلى عنصر، وحدة أطفس */
+.pcard{padding:12px;gap:8px;box-shadow:var(--sh-1);transition:transform var(--t) var(--bm-ease),box-shadow var(--t) var(--bm-ease)}
+.pimg{background:#F1F0E9;border-radius:var(--bm-r-md);
+  box-shadow:inset 0 0 0 1px rgba(6,27,41,.06), inset 0 2px 10px rgba(6,27,41,.05)}
+.pname{font-size:14.5px;line-height:21px;min-height:42px}
+.punit{font-size:var(--fs-1);line-height:18px;color:var(--bm-muted)}
+.price{font-size:20px;line-height:26px}
+
+/* حالات فاضية: رسمة صغيرة بأسلوب الهوية بدل نص لوحده */
+.empty{padding:34px 20px;text-align:center;color:var(--bm-muted);font-size:var(--fs-2)}
+.empty-art{width:76px;height:76px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 35%, var(--bm-gold-soft), rgba(217,165,20,.06) 70%);
+  border:1px solid rgba(217,165,20,.28);color:var(--bm-gold-text)}
+.empty-art svg{width:34px;height:34px}
+.empty b{display:block;font-family:var(--bm-font-display);color:var(--bm-navy);font-size:var(--fs-3);
+  font-weight:700;margin-bottom:4px}
+.empty span{display:block;line-height:1.65}
+
+/* زر أساسي: معدن — حد أدق ولمعة رقيقة */
+.btn.primary{border-width:1px;border-color:rgba(192,146,15,.9)}
+.btn.primary:focus-visible,.btn:focus-visible{outline:2px solid var(--bm-navy);outline-offset:2px}
+
+/* السبلاش: نفس الوردمارك اللي في الهيدر */
+.splash-wordmark{height:34px;width:auto;display:block}
+.splash-logo{height:88px;width:auto}
+@media (max-width:360px){ .splash-wordmark{height:30px} .splash-logo{height:76px} }

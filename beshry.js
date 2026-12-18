@@ -27,19 +27,54 @@ let trackOrder = null;    // الطلب المعروض في شاشة التتب�
 // آخر بيانات كتبها العميل في الفورم، عشان الفورم يفتكرها — مش حساب ولا تسجيل دخول
 
 
+/* طقم أيقونات واحد: شبكة 24، سماكة 2، حواف ونهايات مدورة، نفس البصريات.
+   كل أيقونة مرسومة مخصوص للتطبيق — مفيش أيقونة جاهزة ولا إيموجي. */
+/* وردمارك «بشري ماركت»: مسارات SVG مرسومة (مش نص بخط)، محوّلة من Reem Kufi Bold
+   بترخيص SIL OFL 1.1 ومضبوطة يدويًا. الملف مضمّن هنا عشان مفيش طلب شبكة زيادة،
+   ونسخة مستقلة في assets/brand/wordmark.svg للاستخدام بره التطبيق. */
+const WM_D = 'M496 448Q472 448 455 431Q438 414 438 390Q438 366 455 349Q472 332 496 332Q520 332 537 349Q554 366 554 390Q554 414 537 431Q520 448 496 448ZM323 448Q299 448 282 431Q265 414 265 390Q265 366 282 349Q299 332 323 332Q347 332 364 349Q381 366 381 390Q381 414 364 431Q347 448 323 448ZM725 0V-140H945V0ZM25 0 109 -140H685V0ZM605 0V-140H685V-309L825 -340V-23Q825 -11 815 -6Q805 -1 795 -0.5Q785 0 785 0ZM865 0 949 -140H1685Q1686 -167 1668.5 -183.5Q1651 -200 1595 -200H1004L1146 -340H1595Q1669 -340 1714 -319Q1759 -298 1782.5 -263Q1806 -228 1815 -186Q1824 -144 1824.5 -101.5Q1825 -59 1825 -23Q1825 -11 1815 -6Q1805 -1 1795 -0.5Q1785 0 1785 0ZM1188 -209 1117 -311 1481 -671V-462Q1474 -473 1467 -473Q1460 -473 1454 -467ZM1765 150Q1809 162 1837.5 159Q1866 156 1882 142Q1898 128 1904 106.5Q1910 85 1910 60V-309L2050 -340V60Q2050 113 2027.5 146.5Q2005 180 1969 195.5Q1933 211 1893.5 210Q1854 209 1819.5 193.5Q1785 178 1765 150ZM2140 0Q2140 0 2130 -0.5Q2120 -1 2110 -6Q2100 -11 2100 -23V-769L2240 -800V-140H2320V0ZM2280 0V-140H2480L2527 0ZM2524 0Q2478 0 2439 -23Q2400 -46 2376.5 -85Q2353 -124 2353 -170Q2353 -217 2376.5 -255.5Q2400 -294 2439 -317Q2478 -340 2525 -340Q2571 -340 2609 -317Q2647 -294 2670 -255.5Q2693 -217 2693 -170Q2693 -123 2670 -84.5Q2647 -46 2609 -23Q2571 0 2524 0ZM2524 -140Q2537 -140 2545 -148.5Q2553 -157 2553 -170Q2553 -183 2545 -191.5Q2537 -200 2524 -200Q2511 -200 2502 -191.5Q2493 -183 2493 -170Q2493 -157 2502 -148.5Q2511 -140 2524 -140ZM3174 -242Q3150 -242 3133 -259Q3116 -276 3116 -300Q3116 -324 3133 -341Q3150 -358 3174 -358Q3198 -358 3215 -341Q3232 -324 3232 -300Q3232 -276 3215 -259Q3198 -242 3174 -242ZM3001 -242Q2977 -242 2960 -259Q2943 -276 2943 -300Q2943 -324 2960 -341Q2977 -358 3001 -358Q3025 -358 3042 -341Q3059 -324 3059 -300Q3059 -276 3042 -259Q3025 -242 3001 -242ZM3241 200 3010 -203Q2970 -274 2971.5 -328Q2973 -382 3002 -422.5Q3031 -463 3071 -493Q3102 -516 3119 -534Q3136 -552 3136 -591L3475 0H3319L3122 -340Q3116 -329 3116.5 -309.5Q3117 -290 3127 -272L3396 200ZM3375 0 3305 -140H3372Q3390 -140 3410 -150Q3430 -160 3440 -180L3548 0ZM2873 200 2981 20Q2991 40 3011 50Q3031 60 3049 60H3206L3266 200ZM3747 0V-140H3893V0ZM3488 150Q3532 162 3560.5 159Q3589 156 3605 142Q3621 128 3627 106.5Q3633 85 3633 60V-309L3773 -340V60Q3773 113 3750.5 146.5Q3728 180 3692 195.5Q3656 211 3616.5 210Q3577 209 3542.5 193.5Q3508 178 3488 150ZM4218 498Q4194 498 4177 481Q4160 464 4160 440Q4160 416 4177 399Q4194 382 4218 382Q4242 382 4259 399Q4276 416 4276 440Q4276 464 4259 481Q4242 498 4218 498ZM4304 648Q4280 648 4263 631Q4246 614 4246 590Q4246 566 4263 549Q4280 532 4304 532Q4328 532 4345 549Q4362 566 4362 590Q4362 614 4345 631Q4328 648 4304 648ZM4131 648Q4107 648 4090 631Q4073 614 4073 590Q4073 566 4090 549Q4107 532 4131 532Q4155 532 4172 549Q4189 566 4189 590Q4189 614 4172 631Q4155 648 4131 648ZM3853 0V-140H3933V-309L4073 -340V-140H4133V-359L4273 -390V-140H4333V-409L4473 -440V-140H4593V0ZM4656 -92Q4632 -92 4615 -109Q4598 -126 4598 -150Q4598 -174 4615 -191Q4632 -208 4656 -208Q4680 -208 4697 -191Q4714 -174 4714 -150Q4714 -126 4697 -109Q4680 -92 4656 -92ZM4553 0V-140H4633V-309L4773 -340V-23Q4773 -11 4763 -6Q4753 -1 4743 -0.5Q4733 0 4733 0Z';
+const WM_VB = '25 -800 4748 1448';
+function wordmark(cls) {
+  return '<svg class="wm ' + (cls || '') + '" viewBox="' + WM_VB + '" role="img" aria-label="بشري ماركت" focusable="false">' +
+    '<path d="' + WM_D + '" fill="currentColor"/></svg>';
+}
+
+/* حالة فاضية: رسمة بأسلوب الهوية + عنوان + سطر توضيحي */
+function emptyState(kind, title, sub) {
+  const ico = { search: ICO.search, cart: ICO.cart, receipt: ICO.receipt, bike: ICO.bike,
+                offline: ICO.wifioff, box: ICO.pkg, clock: ICO.clock }[kind] || ICO.pkg;
+  return '<div class="empty"><div class="empty-art">' + ico + '</div><b>' + esc(title) + '</b>' +
+         (sub ? '<span>' + esc(sub) + '</span>' : '') + '</div>';
+}
+
+const _I = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + d + '</svg>';
 const ICO = {
-  cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h2.2l2.1 10.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.5L21 8.5H6.1"/><circle cx="10" cy="19.6" r="1.5"/><circle cx="17.6" cy="19.6" r="1.5"/></svg>',
-  bike: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.8" cy="17.2" r="3.1"/><circle cx="18.2" cy="17.2" r="3.1"/><path d="M8.9 17.2h5.6l-2.1-6.1H8.6"/><path d="M12.4 11.1 14.9 6h3.1"/><path d="M9.2 6h3.6"/></svg>',
-  receipt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 3.4h11.6v17.2l-2.9-1.9-2.9 1.9-2.9-1.9-2.9 1.9z"/><path d="M9.1 8.3h5.8M9.1 12h5.8"/></svg>',
-  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="6.2" y="12.4" width="3.4" height="5.2" rx="1"/><rect x="11.6" y="8.4" width="3.4" height="9.2" rx="1"/><rect x="17" y="5.2" width="3.4" height="12.4" rx="1"/></svg>',
-  repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 12a7.4 7.4 0 0 1 12.6-5.3l2.2 2.1"/><path d="M19.4 4.6v4.2h-4.2"/><path d="M19.4 12a7.4 7.4 0 0 1-12.6 5.3l-2.2-2.1"/><path d="M4.6 19.4v-4.2h4.2"/></svg>',
-  truck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 6.8h11.4v9.4H2.8z" rx="1"/><path d="M14.2 10.2h3.9l3.1 3.2v2.8h-7"/><circle cx="6.8" cy="18.4" r="1.6"/><circle cx="17.4" cy="18.4" r="1.6"/></svg>',
-  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.8c0-4.6 6.6-6.4 6.6-11A6.6 6.6 0 0 0 5.4 9.8c0 4.6 6.6 6.4 6.6 11z"/><circle cx="12" cy="9.8" r="2.5"/></svg>',
-  note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 19.6h3.9L19.8 8.1a2.1 2.1 0 0 0-3-3L5.3 16.6z"/><path d="M14.4 6.6 17.4 9.6"/></svg>',
-  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.8" y="10.4" width="14.4" height="9.8" rx="2.6"/><path d="M8.2 10.4V7.9a3.8 3.8 0 0 1 7.6 0v2.5"/></svg>',
-  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.6"/><path d="M19.6 19.6 15.4 15.4"/></svg>',
-  pkg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 20.4 7.6v8.8L12 20.8 3.6 16.4V7.6z"/><path d="M3.6 7.6 12 12l8.4-4.4"/><path d="M12 12v8.8"/></svg>',
-  wifioff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 8.6a15.4 15.4 0 0 1 17.2 0"/><path d="M6.6 12.3a10.6 10.6 0 0 1 10.8 0"/><path d="M9.8 15.8a5.8 5.8 0 0 1 4.4 0"/><circle cx="12" cy="19" r="1.15" fill="currentColor" stroke="none"/><path d="M3.6 3.6 20.4 20.4"/></svg>'
+  cart: _I('<path d="M2.8 3.6h2.5l2.2 10.6a2 2 0 0 0 2 1.6h8.1a2 2 0 0 0 2-1.6l1.5-7.2H6"/><circle cx="9.8" cy="19.6" r="1.6"/><circle cx="17.4" cy="19.6" r="1.6"/>'),
+  bag: _I('<path d="M4.6 8h14.8l-1.1 11.4a2 2 0 0 1-2 1.8H7.7a2 2 0 0 1-2-1.8z"/><path d="M9 8V6.2a3 3 0 0 1 6 0V8"/>'),
+  bike: _I('<circle cx="5.6" cy="17.4" r="3.2"/><circle cx="18.4" cy="17.4" r="3.2"/><path d="M8.8 17.4h5.9l-2.3-6.6H8.2"/><path d="M12.4 10.8 15 5.6h3.4"/><path d="M9 5.6h3.6"/>'),
+  receipt: _I('<path d="M6 3.2h12v17.6l-3-1.9-3 1.9-3-1.9-3 1.9z"/><path d="M9 8.4h6"/><path d="M9 12.2h6"/>'),
+  chart: _I('<path d="M3.6 20.4h16.8"/><path d="M7 20.4v-6.2"/><path d="M12 20.4V9.6"/><path d="M17 20.4V5.4"/>'),
+  repeat: _I('<path d="M4.4 12a7.6 7.6 0 0 1 13-5.4l2 2"/><path d="M19.4 4.4v4.4H15"/><path d="M19.6 12a7.6 7.6 0 0 1-13 5.4l-2-2"/><path d="M4.6 19.6v-4.4H9"/>'),
+  truck: _I('<path d="M2.6 6.4h11.2v9.8H2.6z"/><path d="M13.8 9.8h3.9l3.7 3.8v2.6h-7.6"/><circle cx="6.6" cy="18.4" r="1.8"/><circle cx="17.4" cy="18.4" r="1.8"/>'),
+  pin: _I('<path d="M12 21c0-4.8 6.8-6.6 6.8-11.2A6.8 6.8 0 0 0 5.2 9.8C5.2 14.4 12 16.2 12 21z"/><circle cx="12" cy="9.6" r="2.5"/>'),
+  note: _I('<path d="M4.4 19.6h4L20 8a2.2 2.2 0 0 0-3.1-3.1L5.3 16.5z"/><path d="M14.4 6.4 17.6 9.6"/>'),
+  lock: _I('<rect x="4.6" y="10.2" width="14.8" height="10.2" rx="2.8"/><path d="M8 10.2V7.8a4 4 0 0 1 8 0v2.4"/>'),
+  search: _I('<circle cx="10.8" cy="10.8" r="6.6"/><path d="M19.6 19.6 15.3 15.3"/>'),
+  pkg: _I('<path d="M12 2.8 20.6 7.4v9.2L12 21.2 3.4 16.6V7.4z"/><path d="M3.4 7.4 12 12l8.6-4.6"/><path d="M12 12v9.2"/>'),
+  wifioff: _I('<path d="M3.2 8.4a15.6 15.6 0 0 1 17.6 0"/><path d="M6.6 12.2a10.8 10.8 0 0 1 10.8 0"/><path d="M9.8 15.8a5.8 5.8 0 0 1 4.4 0"/><circle cx="12" cy="19.2" r="1.2" fill="currentColor" stroke="none"/><path d="M3.4 3.4 20.6 20.6"/>'),
+  check: _I('<path d="M4.6 12.6 9.6 17.6 19.4 6.6"/>'),
+  plus: _I('<path d="M12 5.2v13.6"/><path d="M5.2 12h13.6"/>'),
+  minus: _I('<path d="M5.2 12h13.6"/>'),
+  trash: _I('<path d="M4.6 6.8h14.8"/><path d="M9.4 6.8V4.6h5.2v2.2"/><path d="M6.6 6.8 7.6 20a1.6 1.6 0 0 0 1.6 1.4h5.6a1.6 1.6 0 0 0 1.6-1.4l1-13.2"/>'),
+  clock: _I('<circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2"/>'),
+  user: _I('<circle cx="12" cy="8.4" r="3.8"/><path d="M4.8 20.4a7.2 7.2 0 0 1 14.4 0"/>'),
+  phone: _I('<path d="M7.2 3.6 9.6 8 7.9 9.9a12 12 0 0 0 6.2 6.2L16 14.4l4.4 2.4-1 3a1.8 1.8 0 0 1-2 1.2A16.6 16.6 0 0 1 3 6.6a1.8 1.8 0 0 1 1.2-2z"/>'),
+  arrowL: _I('<path d="M19 12H5"/><path d="M11 6 5 12l6 6"/>'),
+  alert: _I('<path d="M12 3.6 21.2 20H2.8z"/><path d="M12 9.6v4.4"/><circle cx="12" cy="17.2" r="1" fill="currentColor" stroke="none"/>'),
+  refresh: _I('<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4.4V10h-5.6"/>'),
+  copy: _I('<rect x="8.6" y="8.6" width="11.8" height="11.8" rx="2.4"/><path d="M15.4 8.6V6.2a2.4 2.4 0 0 0-2.4-2.4H6.2a2.4 2.4 0 0 0-2.4 2.4v6.8a2.4 2.4 0 0 0 2.4 2.4h2.4"/>'),
+  home: _I('<path d="M3.6 10.4 12 3.6l8.4 6.8v9.2a1.6 1.6 0 0 1-1.6 1.6H5.2a1.6 1.6 0 0 1-1.6-1.6z"/><path d="M9.4 21.2v-6.4h5.2v6.4"/>'),
+  star: _I('<path d="M12 3.4 14.7 9l6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.9 9.3 9z"/>')
 };
 
 
@@ -212,52 +247,58 @@ function rememberOrder(o) {
 }
 
 /* ===== سكاي لاين إسكندرية — SVG بسيط، كحلي أفتح درجة، تباين منخفض جدًا ===== */
+/* سكايلاين القاهرة — ٣ طبقات: بعيد/وسط/قريب، تدرجات كحلي، حبش، ونور ناعم من النص.
+   كله SVG مضمّن (مفيش صورة تتحمل) وحجمه ~2 كيلو. */
 const SKYLINE = `<svg class="skyline" viewBox="0 0 390 74" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
-  <g fill="#0C3445">
-    <!-- البحر والكورنيش -->
+  <defs>
+    <linearGradient id="sk-far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14506B" stop-opacity=".55"/><stop offset="1" stop-color="#0C3445" stop-opacity=".55"/>
+    </linearGradient>
+    <linearGradient id="sk-mid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0F4258"/><stop offset="1" stop-color="#0A2C3B"/>
+    </linearGradient>
+    <linearGradient id="sk-near" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#08202C"/><stop offset="1" stop-color="#05141D"/>
+    </linearGradient>
+    <radialGradient id="sk-glow" cx="50%" cy="8%" r="62%">
+      <stop offset="0" stop-color="#D9A514" stop-opacity=".16"/><stop offset="1" stop-color="#D9A514" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="sk-grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 .82 0 0 0 0 .84 0 0 0 0 .88 0 0 0 .07 0"/></filter>
+  </defs>
+  <rect width="390" height="74" fill="url(#sk-glow)"/>
+  <g fill="url(#sk-far)">
+    <rect x="0" y="46" width="30" height="28"/><rect x="30" y="40" width="22" height="34"/>
+    <rect x="58" y="50" width="34" height="24"/><rect x="96" y="44" width="18" height="30"/>
+    <rect x="120" y="52" width="40" height="22"/><rect x="166" y="42" width="26" height="32"/>
+    <rect x="198" y="48" width="34" height="26"/><rect x="238" y="38" width="20" height="36"/>
+    <rect x="264" y="50" width="44" height="24"/><rect x="314" y="44" width="26" height="30"/>
+    <rect x="346" y="52" width="44" height="22"/>
+    <path d="M118 44l4-10 4 10z"/><path d="M236 38l4-9 4 9z"/>
+  </g>
+  <g fill="url(#sk-mid)">
+    <rect x="0" y="58" width="24" height="16"/><rect x="24" y="52" width="20" height="22"/>
+    <rect x="44" y="60" width="28" height="14"/>
+    <rect x="76" y="34" width="6" height="40"/><rect x="72" y="50" width="14" height="3"/><path d="M79 24l5 10H74z"/>
+    <path d="M98 62a12 11 0 0 1 24 0z"/><rect x="98" y="62" width="24" height="12"/><rect x="108" y="48" width="4" height="6"/>
+    <rect x="128" y="56" width="24" height="18"/><rect x="152" y="62" width="18" height="12"/>
+    <rect x="170" y="54" width="28" height="20"/><rect x="198" y="60" width="22" height="14"/>
+    <rect x="226" y="42" width="5" height="32"/><rect x="222" y="56" width="13" height="3"/><path d="M228.5 34l4 8h-8z"/>
+    <rect x="236" y="58" width="26" height="16"/><rect x="262" y="62" width="20" height="12"/>
+    <rect x="284" y="52" width="30" height="22"/><rect x="314" y="58" width="34" height="16"/>
+    <rect x="348" y="54" width="42" height="20"/>
+  </g>
+  <g fill="url(#sk-near)">
+    <path d="M262 74v-8h96v8z"/>
+    <path d="M268 66v-9h82v9z"/>
+    <rect x="274" y="57" width="8" height="5"/><rect x="288" y="57" width="8" height="5"/>
+    <rect x="302" y="57" width="8" height="5"/><rect x="316" y="57" width="8" height="5"/>
+    <rect x="330" y="57" width="8" height="5"/>
     <rect x="0" y="70" width="390" height="4"/>
-    <!-- أسطح المدينة: بيوت متفاوتة الارتفاع -->
-    <rect x="0" y="62" width="26" height="12"/>
-    <rect x="26" y="56" width="20" height="18"/>
-    <rect x="46" y="64" width="30" height="10"/>
-    <!-- مأذنة -->
-    <rect x="80" y="38" width="6" height="36"/>
-    <rect x="76" y="52" width="14" height="3"/>
-    <path d="M83 28l5 10h-10z"/>
-    <!-- قبة -->
-    <path d="M100 64a12 11 0 0 1 24 0z"/>
-    <rect x="100" y="64" width="24" height="10"/>
-    <rect x="110" y="50" width="4" height="6"/>
-    <!-- أسطح -->
-    <rect x="130" y="60" width="24" height="14"/>
-    <rect x="154" y="66" width="18" height="8"/>
-    <rect x="172" y="58" width="28" height="16"/>
-    <rect x="200" y="64" width="22" height="10"/>
-    <!-- مأذنة تانية أقصر -->
-    <rect x="228" y="46" width="5" height="28"/>
-    <rect x="224" y="58" width="13" height="2.5"/>
-    <path d="M230.5 38l4 8h-8z"/>
-    <rect x="236" y="62" width="26" height="12"/>
-    <!-- قلعة قايتباي -->
-    <rect x="270" y="66" width="86" height="8"/>
-    <rect x="276" y="56" width="74" height="10"/>
-    <!-- شرفات القلعة -->
-    <rect x="276" y="52" width="6" height="4"/><rect x="288" y="52" width="6" height="4"/>
-    <rect x="300" y="52" width="6" height="4"/><rect x="312" y="52" width="6" height="4"/>
-    <rect x="324" y="52" width="6" height="4"/><rect x="336" y="52" width="6" height="4"/>
-    <!-- برج القلعة -->
-    <rect x="296" y="30" width="34" height="22"/>
-    <rect x="296" y="26" width="6" height="4"/><rect x="308" y="26" width="6" height="4"/><rect x="320" y="26" width="6" height="4"/>
-    <path d="M304 30a9 8 0 0 1 18 0z"/>
-    <!-- قبة صغيرة يمين -->
-    <path d="M344 52a8 7 0 0 1 16 0z"/>
-    <rect x="344" y="52" width="16" height="14"/>
-    <!-- نخلة -->
-    <rect x="248" y="58" width="2.5" height="16"/>
-    <path d="M249 58c-6-3-10-1-11 3 4-2 8-2 11 0zM249 58c6-3 10-1 11 3-4-2-8-2-11 0zM249 58c-2-6 1-9 5-10-3 3-4 7-3 10z"/>
-    <!-- هوائي -->
-    <rect x="188" y="44" width="2" height="14"/>
-  </g></svg>`;
+    <rect x="0" y="68" width="390" height="2" opacity=".7"/>
+  </g>
+  <rect width="390" height="74" filter="url(#sk-grain)" opacity=".55"/>
+</svg>`;
 
 function hdrSkyline() { return SKYLINE; }
 
@@ -494,7 +535,7 @@ function screenCust() {
         <div class="hdr-lock">
           <img class="hdr-logo" src="logo-eagle.webp" alt="بشري ماركت">
           <div class="hdr-txt">
-            <b class="hdr-name">${esc(SET.shop_name)}</b>
+            <span class="hdr-wm" aria-label="${esc(SET.shop_name || 'بشري ماركت')}">${wordmark()}</span>
             <span class="hdr-slogan">${esc(SET.slogan || 'كل اللي ناقصك، على بابك')}</span>
           </div>
         </div>
@@ -525,7 +566,7 @@ function screenCust() {
                 : `<button class="add" data-inc="${p.id}" aria-label="أضف ${esc(p.name)}">+</button>`}
           </div>
         </article>`;
-      }).join('') : '<div class="empty">مفيش صنف بالاسم ده — جرب كلمة تانية</div>'}
+      }).join('') : emptyState('search', 'مفيش صنف بالاسم ده', 'جرب كلمة تانية أو اختار قسم من فوق')}
     </div>
     <div class="admin-door"><button class="quiet" data-go="about">عن التطبيق</button></div>
     <nav class="custfoot">
@@ -631,7 +672,7 @@ function screenSup() {
 
 function screenProd() {
   const p = (window.__PRODS || []).find(x => x.id === prodId);
-  if (!p) return `<div class="wrap narrow"><button class="back" data-go="cust">‹ رجوع للأصناف</button><div class="empty">الصنف مش موجود</div></div>`;
+  if (!p) return `<div class="wrap narrow"><button class="back" data-go="cust">‹ رجوع للأصناف</button>${emptyState('box', 'الصنف مش موجود', 'يمكن اتشال من المتجر')}</div>`;
   const n = cart.find(i => i.pid === p.id);
   const of = offerOf(p);
   return `
@@ -666,7 +707,7 @@ function screenMyOrders() {
         <span class="ohead"><b>${esc(o.code)}</b><span class="ago">${timeAgo(o.at)}</span></span>
         <span class="mo-sum">${esc(o.summary || '')}</span>
         <span class="mo-go">اعرض حالة الطلب ›</span>
-      </button>`).join('') : '<div class="empty">لسه ماعملتش طلب من الجهاز ده</div>'}
+      </button>`).join('') : emptyState('receipt', 'لسه ماعملتش طلب', 'أول طلب هتعمله هيظهر هنا بكوده')}
     <div class="card" style="margin-top:14px">
       <h3 class="h3">دوّر على طلب بكوده</h3>
       <div class="grid2" style="margin-top:10px">
@@ -729,7 +770,7 @@ function screenOffline() {
         <div class="hdr-lock">
           <img class="hdr-logo" src="logo-eagle.webp" alt="${esc(SET.shop_name || 'بشري ماركت')}">
           <div class="hdr-txt">
-            <b class="hdr-name">${esc(SET.shop_name || 'بشري ماركت')}</b>
+            <span class="hdr-wm" aria-label="${esc(SET.shop_name || 'بشري ماركت')}">${wordmark()}</span>
           </div>
         </div>
       </header>
@@ -754,7 +795,7 @@ async function render() {
   if (window.__LOCAL) { app.innerHTML = screenOffline(); return; }
   if (route === 'login') app.innerHTML = screenLogin();
   else if (route === 'cust') { window.__PRODS = await API.products(); app.innerHTML = screenCust(); }
-  else if (route === 'track') { const o = trackOrder || (lastOrderId ? await API.order(lastOrderId) : null); app.innerHTML = o ? screenTrack(o) : '<div class="empty">الطلب مش موجود</div>'; }
+  else if (route === 'track') { const o = trackOrder || (lastOrderId ? await API.order(lastOrderId) : null); app.innerHTML = o ? screenTrack(o) : emptyState('receipt', 'الطلب مش موجود', 'اتأكد من الكود وآخر ٤ أرقام من تليفونك'); }
   else if (route === 'prod') { window.__PRODS = await API.products(); app.innerHTML = screenProd(); }
   else if (route === 'myorders') { app.innerHTML = screenMyOrders(); }
   else if (route === 'sup') { app.innerHTML = screenSup(); await paintSup(); }
@@ -769,7 +810,7 @@ async function render() {
 async function paintSup() {
   const body = $('#supBody');
   if (!body) return;
-  if (window.__LOCAL) { body.innerHTML = '<div class="empty">مفيش اتصال بالقاعدة</div>'; return; }
+  if (window.__LOCAL) { body.innerHTML = emptyState('offline', 'مفيش اتصال بالقاعدة', 'جرّب تاني بعد شوية'); return; }
   if (ui.supTab === 'orders') {
     const all = await API.orders({});
     const drivers = await API.drivers();
@@ -800,7 +841,7 @@ async function paintSup() {
               <a class="btn sm ghost" href="tel:${esc(o.customer_phone)}">اتصال</a>
             </div>
           </div>`;
-        }).join('') : '<div class="empty">مفيش طلبات في القسم ده</div>'}
+        }).join('') : emptyState('receipt', 'مفيش طلبات في القسم ده', 'الطلبات الجديدة بتظهر هنا أول ما توصل')}
       </div>`;
     return;
   }
@@ -809,7 +850,7 @@ async function paintSup() {
     try { allDrv = await API.allDrivers(); } catch (e) { allDrv = null; }
     if (allDrv === null) {
       /* القايمة من القاعدة بس — لو القاعدة ما ردّتش، بنقولها صريح بدل ما نرسم أي حاجة من الجهاز */
-      body.innerHTML = '<div class="empty">مفيش اتصال بالقاعدة — قايمة الطيارين مش هتتقرا من الجهاز</div>';
+      body.innerHTML = emptyState('offline', 'مفيش اتصال بالقاعدة', 'قايمة الطيارين مش هتتقرا من الجهاز');
       return;
     }
     body.innerHTML = `
@@ -907,7 +948,7 @@ async function paintSup() {
 async function paintDrv() {
   const body = $('#drvBody');
   if (!body || !session) return;
-  if (window.__LOCAL) { body.innerHTML = '<div class="empty">مفيش اتصال بالقاعدة</div>'; return; }
+  if (window.__LOCAL) { body.innerHTML = emptyState('offline', 'مفيش اتصال بالقاعدة', 'جرّب تاني بعد شوية'); return; }
   const mine = await API.orders({ driver_id: session.id });
   const active = mine.filter(o => o.status === 'assigned' || o.status === 'onway');
   const done = mine.filter(o => o.status === 'done');
@@ -930,7 +971,7 @@ async function paintDrv() {
             : `<button class="btn sm primary" data-drv="done" data-id="${o.id}">سلّمت</button>`}
         </div>
       </div>`;
-    }).join('') : '<div class="empty">مفيش طلبات عليك دلوقتي — أول ما المشرف يسندلك طلب هيظهر هنا</div>'}
+    }).join('') : emptyState('bike', 'مفيش طلبات عليك دلوقتي', 'أول ما المشرف يسندلك طلب هيظهر هنا')}
     ${done.length ? `<h2 class="sec">خلصت النهاردة (${done.length})</h2>` + done.slice(0, 6).map(o =>
       `<div class="card lrow2"><div><b>${esc(o.code)}</b><span>${esc(o.customer_name)}</span></div><b>${money(o.total)} ج.م</b></div>`).join('') : ''}`;
 }
@@ -955,7 +996,7 @@ function paintCartSheet() {
         <div class="ci-t"><b>${esc(i.name)}</b><span>${money(i.price)} ج.م × ${qty(i.qty)}</span></div>
         <div class="step"><button data-dec="${i.pid}">−</button><span>${qty(i.qty)}</span><button data-inc="${i.pid}">+</button></div>
         <b class="ci-l">${money(i.price * i.qty)}</b>
-      </div>`).join('') : '<div class="empty">السلة فاضية</div>'}
+      </div>`).join('') : emptyState('cart', 'السلة فاضية', 'ضيف أصناف من المتجر وارجع هنا')}
       ${cart.length ? `
       ${reviewOpen && draft ? `
       <div class="review">
@@ -1011,6 +1052,28 @@ function collectDraft() {
   return { name: name.trim(), phone: ph, address: addr.trim(), note: note.trim() };
 }
 
+/* ترجمة أخطاء السيرفر لرسالة عربي مفهومة */
+function orderError(e) {
+  const m = String((e && e.message) || '');
+  const map = {
+    'too-many-orders': 'طلبات كتير من الجهاز ده — استنى شوية وجرب تاني',
+    'bad-name': 'اكتب اسمك صح — حرفين على الأقل',
+    'bad-phone': 'رقم التليفون مش مظبوط — راجع الأرقام',
+    'bad-address': 'اكتب عنوان أوضح — ٥ حروف على الأقل',
+    'bad-note': 'الملاحظة طويلة — اختصرها',
+    'too-many-items': 'الطلب فيه أصناف كتير — قسّمه على طلبين',
+    'bad-qty': 'الكمية مش مظبوطة',
+    'total-too-big': 'إجمالي الطلب كبير — اتصل بالمحل',
+    'empty-order': 'السلة فاضية',
+    'code-collision': 'حصل تعارض في كود الطلب — جرّب تاني',
+    'save-failed': 'الطلب مااتحفظش على الجهاز. جرّب تاني — لو كرر، التخزين ممتلئ.'
+  };
+  if (m.indexOf('product-unknown') === 0) return 'صنف مش متاح دلوقتي — حدّث السلة وجرّب تاني';
+  if (map[m]) return map[m];
+  if (/too-many/i.test(m)) return 'محاولات كتير — استنى شوية وجرب تاني';
+  return 'حصلت مشكلة والطلب مااتحفظش. جرّب تاني.';
+}
+
 async function placeOrder() {
   const d = draft || collectDraft();
   if (!d) return;
@@ -1031,9 +1094,7 @@ async function placeOrder() {
       delivery_free: SET.free_delivery === 'on'
     }, items);
   } catch (e) {
-    toast(e && e.message === 'save-failed'
-      ? 'الطلب مااتحفظش على الجهاز. جرّب تاني — لو كرر، التخزين ممتلئ.'
-      : 'حصلت مشكلة والطلب مااتحفظش. جرّب تاني.');
+    toast(orderError(e));
     return;
   }
   saveLastOrder(cart.map(i => ({ pid: i.pid, qty: i.qty })));
