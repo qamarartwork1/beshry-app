@@ -149,9 +149,9 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .add{width:44px;height:44px;border-radius:var(--bm-r-pill);background:var(--bm-gold);color:var(--bm-black);
   font-size:24px;font-weight:700;line-height:1;display:grid;place-items:center;transition:transform .14s var(--bm-ease),background .14s var(--bm-ease)}
 .add:active{background:var(--bm-gold-press);transform:scale(.94)}
-.step{display:flex;flex-direction:row-reverse;align-items:center;gap:0;background:var(--bm-gold-soft);border-radius:var(--bm-r-pill);overflow:hidden;height:40px}
+.step{display:flex;flex-direction:row-reverse;align-items:center;gap:0;background:var(--bm-gold-soft);border-radius:var(--bm-r-pill);overflow:hidden;height:44px}
 /* ازرار + و- بمقاس لمس 44 */
-.step button{width:44px;height:44px;font-size:20px;font-weight:700;color:var(--bm-gold-text);display:grid;place-items:center}
+.step button{width:44px;height:44px;flex:0 0 44px;font-size:20px;font-weight:700;color:var(--bm-gold-text);display:grid;place-items:center}
 .step span{min-width:26px;text-align:center;font-weight:700;font-family:var(--bm-font-display);font-size:15px;color:var(--bm-gold-text)}
 
 /* ---------- شريط السلة ---------- */
@@ -407,7 +407,7 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
   padding-top:14px;border-top:.5px solid var(--bm-line)}
 .pd-qty>span{font-size:14px;color:var(--bm-muted)}
 .step.big{height:46px;min-width:126px}
-.step.big button{width:42px;height:46px;font-size:22px}
+.step.big button{width:44px;height:46px;font-size:22px}
 
 /* ---------- مراجعة الطلب ---------- */
 .review{margin-top:14px}

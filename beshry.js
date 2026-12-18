@@ -129,12 +129,40 @@ document.addEventListener('load', e => {
   if (el && el.tagName === 'IMG' && el.classList && el.classList.contains('pimg-i')) el.classList.add('in');
 }, true);
 
+/* الأرقام العربية (٠-٩) والفارسية (۰-۹) بتتحول للاتيني قبل أي تنضيف.
+   من غير كده أي حد بيكتب على كيبورد عربي مش يقدر يطلب ولا يتابع طلبه. */
+function arDigits(v) {
+  return String(v == null ? '' : v)
+    .replace(/[\u0660-\u0669]/g, c => String(c.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, c => String(c.charCodeAt(0) - 0x06F0));
+}
+function digitsOnly(v) { return arDigits(v).replace(/[^0-9]/g, ''); }
+
 function normAr(t) {
   return String(t || '')
     .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
     .replace(/\s+/g, ' ').trim().toLowerCase();
 }
+
+/* مسودة الطلب: الاسم والتليفون والعنوان والملاحظة بيتحفظوا أول ما تتكتب،
+   فإعادة تحميل في نص الطلب مش بتضيّعهم. بتتمسح بعد ما الطلب يتم. */
+const DRAFT_KEY = 'beshry_draft';
+function loadDraftFields() {
+  try { const o = JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; }
+  catch (e) { return {}; }
+}
+function saveDraftFields() {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      name: (($('#cName') || {}).value || ''),
+      phone: (($('#cPhone') || {}).value || ''),
+      address: (($('#cAddr') || {}).value || ''),
+      note: (($('#cNote') || {}).value || '')
+    }));
+  } catch (e) {}
+}
+function clearDraftFields() { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} }
 
 function saveCart() { try { localStorage.setItem('beshry_cart', JSON.stringify(cart)); } catch (e) {} }
 function loadCart() { try { const r = localStorage.getItem('beshry_cart'); if (r) cart = JSON.parse(r) || []; } catch (e) { cart = []; } }
@@ -302,11 +330,18 @@ const SKYLINE = `<svg class="skyline" viewBox="0 0 390 74" preserveAspectRatio="
 
 function hdrSkyline() { return SKYLINE; }
 
-function go(r) {
+function go(r, fromPop) {
   if (r !== route) seenOrders = null;
   route = r; render(); window.scrollTo(0, 0);
   if (r === 'sup' || r === 'drv') startPolling(); else stopPolling();
+  /* كل تنقل بيتسجل في تاريخ المتصفح، فالرجوع بيرجع للشاشة اللي قبلها
+     بدل ما يقفل التطبيق (على أندرويد الرجوع إيماءة نظام). */
+  if (!fromPop) { try { history.pushState({ r: r }, '', '#' + r); } catch (e) {} }
 }
+window.addEventListener('popstate', function (e) {
+  const r = (e.state && e.state.r) || 'cust';
+  go(r, true);
+});
 
 function storageError(e) {
   const code = (e && e.message) || 'storage-error';
@@ -439,13 +474,14 @@ async function genDriverCode() {
 }
 function normRecovery(v) { return String(v || '').toUpperCase().replace(/[^0-9A-Z]/g, ''); }
 function codeProblem(code, hashes) {
-  if (!/^\d{4}$/.test(code)) return 'الكود لازم 4 أرقام بالظبط';
+  code = digitsOnly(code);
+  if (!/^[0-9]{4}$/.test(code)) return 'الكود لازم 4 أرقام بالظبط';
   const dg = code.split('');
   if (new Set(dg).size === 1) return 'ضعيف: نفس الرقم أربع مرات';
   const seq = ['0123','1234','2345','3456','4567','5678','6789','9876','8765','7654','6543','5432','4321','3210'];
   if (seq.indexOf(code) > -1) return 'ضعيف: أرقام متسلسلة';
   if (/^(19|20)\d\d$/.test(code)) return 'ضعيف: شكله سنة';
-  const phone = String((SET && SET.shop_phone) || '').replace(/\D/g, '');
+  const phone = digitsOnly((SET && SET.shop_phone) || '');
   if (phone && phone.indexOf(code) > -1) return 'الكود ده جزء من رقم المحل';
   if ((hashes || []).indexOf(hashCode4(code)) > -1) return 'الكود ده مستخدم بالفعل';
   return '';
@@ -587,7 +623,7 @@ function screenCust() {
 
 /* ===== واتساب المحل: إرسال الطلب كرسالة منظمة ===== */
 function waNumber(raw) {
-  let d = String(raw || '').replace(/\D/g, '');
+  let d = digitsOnly(raw);
   if (d.indexOf('00') === 0) d = d.slice(2);
   if (d.indexOf('20') === 0) return d;
   if (d.charAt(0) === '0') return '20' + d.slice(1);
@@ -1011,6 +1047,7 @@ function openCart() { cartOpen = true; paintCartSheet(); }
 function closeCart() { cartOpen = false; const el = $('#cartSheet'); if (el) el.remove(); const sc = $('#scrim'); if (sc) sc.remove(); }
 
 function paintCartSheet() {
+  const DF = loadDraftFields();
   let sc = $('#scrim'), sheet = $('#cartSheet');
   if (!sc) { sc = document.createElement('div'); sc.id = 'scrim'; sc.className = 'scrim'; sc.addEventListener('click', closeCart); document.body.appendChild(sc); }
   if (!sheet) { sheet = document.createElement('div'); sheet.id = 'cartSheet'; sheet.className = 'sheet'; document.body.appendChild(sheet); }
@@ -1042,16 +1079,20 @@ function paintCartSheet() {
       </div>
       ` : `
       <div class="grid2" style="margin-top:14px">
-        <div class="field"><label>اسمك</label><input id="cName" placeholder="الاسم" value="${esc(LAST.name || '')}"></div>
-        <div class="field"><label>تليفونك</label><input id="cPhone" inputmode="tel" placeholder="01xxxxxxxxx" value="${esc(LAST.phone || '')}"></div>
+        <div class="field"><label>اسمك</label><input id="cName" placeholder="الاسم" value="${esc(DF.name || LAST.name || '')}"></div>
+        <div class="field"><label>تليفونك</label><input id="cPhone" inputmode="tel" placeholder="01xxxxxxxxx" value="${esc(DF.phone || LAST.phone || '')}"></div>
       </div>
-      <div class="field" style="margin-top:10px"><label>العنوان بالتفصيل</label><input id="cAddr" placeholder="الشارع — رقم العمارة — الدور" value="${esc(LAST.address || '')}"></div>
-      <div class="field" style="margin-top:10px"><label>ملاحظات (اختياري)</label><input id="cNote" placeholder="مثال: من غير شطة"></div>
+      <div class="field" style="margin-top:10px"><label>العنوان بالتفصيل</label><input id="cAddr" placeholder="الشارع — رقم العمارة — الدور" value="${esc(DF.address || LAST.address || '')}"></div>
+      <div class="field" style="margin-top:10px"><label>ملاحظات (اختياري)</label><input id="cNote" placeholder="مثال: من غير شطة" value="${esc(DF.note || '')}"></div>
       <div class="lrow tot" style="margin-top:14px"><span>الإجمالي</span><b>${money(cartTotal())} ج.م</b></div>
       ${SET.free_delivery === 'on' ? '<div class="lrow small"><span>التوصيل</span><b>مجاني</b></div>' : ''}
       <button class="btn primary wide" id="placeOrder" style="margin-top:12px">راجع الطلب</button>`}
       ` : '<button class="btn wide" data-cart-close="1">ارجع للأصناف</button>'}
     </div>`;
+  ['cName', 'cPhone', 'cAddr', 'cNote'].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', saveDraftFields);
+  });
 }
 
 function paintCartState() {
@@ -1073,7 +1114,7 @@ function collectDraft() {
   const note = ($('#cNote') || {}).value || '';
   if (!cart.length) return null;
   if (!name.trim()) { toast('اكتب اسمك'); return null; }
-  const ph = phone.replace(/\D/g, '');
+  const ph = digitsOnly(phone);
   if (ph.length < 10) { toast('اكتب رقم تليفون صح'); return null; }
   if (!addr.trim()) { toast('اكتب العنوان'); return null; }
   return { name: name.trim(), phone: ph, address: addr.trim(), note: note.trim() };
@@ -1129,7 +1170,7 @@ async function placeOrder() {
   LAST = { name: name.trim(), phone: ph, address: addr.trim() };
   rememberOrder({ code: order.code, tail: ph.slice(-4), at: new Date().toISOString(),
                   summary: items.map(i => qty(i.qty) + '× ' + i.name).join(' · ') + ' — ' + money(order.total) + ' ج.م' });
-  cart = []; saveCart(); closeCart(); reviewOpen = false; draft = null;
+  cart = []; saveCart(); clearDraftFields(); closeCart(); reviewOpen = false; draft = null;
   lastOrderId = order.id;
   let full = null;
   try { full = await API.track(order.code, ph.slice(-4)); } catch (e) { full = null; }
@@ -1165,6 +1206,16 @@ function decFromCart(pid) {
   saveCart();
   render();
 }
+
+/* تابين مفتوحين: تغيير السلة أو الطلبات في تاب بيتحدّث في التاني */
+window.addEventListener('storage', function (e) {
+  if (e.key === 'beshry_cart') {
+    loadCart(); paintCartState();
+    if (cartOpen) paintCartSheet();
+  } else if (e.key === 'beshry_my_orders' && route === 'myorders') {
+    render();
+  }
+});
 
 document.addEventListener('click', async e => {
   const t = e.target;
@@ -1227,7 +1278,7 @@ document.addEventListener('click', async e => {
   if (t.id === 'findOrder') {
     const c = ($('#findCode') || {}).value || '';
     const tl = ($('#findTail') || {}).value || '';
-    if (!c.trim() || String(tl).replace(/\D/g, '').length !== 4) { toast('اكتب الكود وآخر ٤ أرقام'); return; }
+    if (!c.trim() || digitsOnly(tl).length !== 4) { toast('اكتب الكود وآخر ٤ أرقام'); return; }
     let o = null;
     try { o = await API.track(c, tl); } catch (e) { o = null; }
     if (!o) { toast('مفيش طلب بالكود ده'); return; }
@@ -1267,7 +1318,7 @@ document.addEventListener('click', async e => {
     loginMode = 'pin'; render(); return;
   }
   if (t.id === 'ncSave') {
-    const c1 = ($('#ncA').value || '').trim(), c2 = ($('#ncB').value || '').trim();
+    const c1 = digitsOnly($('#ncA').value), c2 = digitsOnly($('#ncB').value);
     if (c1 !== c2) { $('#loginErr').textContent = 'الكودين مش زي بعض'; return; }
     const hashes = (await API.driverCodeHashes()).filter(Boolean);
     const bad = codeProblem(c1, hashes);
@@ -1317,7 +1368,7 @@ document.addEventListener('click', async e => {
   if (drvPhoneBtn) {
     const id = drvPhoneBtn.dataset.drvPhone;
     const inp = document.querySelector('[data-drv-phone-input="' + id + '"]');
-    const ph = ((inp && inp.value) || '').replace(/\D/g, '');
+    const ph = digitsOnly((inp && inp.value) || '');
     if (ph.length < 10) { toast('رقم الطيار لازم 10 أرقام على الأقل'); return; }
     await API.setDriverPhone(id, ph);
     toast('رقم الطيار اتحفظ');
@@ -1344,7 +1395,7 @@ document.addEventListener('click', async e => {
     return;
   }
   if (t.id === 'dAdd') {
-    const nm = ($('#dName').value || '').trim(), ph = ($('#dPhone').value || '').replace(/\D/g, ''), cd = ($('#dCode').value || '').trim();
+    const nm = ($('#dName').value || '').trim(), ph = digitsOnly($('#dPhone').value), cd = digitsOnly($('#dCode').value);
     if (!nm || ph.length < 10) { toast('اكتب اسم الطيار وتليفونه'); return; }
     const hashes = (await API.driverCodeHashes()).concat([SET.supervisor_code_hash].filter(Boolean));
     const bad = codeProblem(cd, hashes);
@@ -1412,7 +1463,7 @@ document.addEventListener('click', async e => {
     const supName = ($('#setSupName').value || '').trim();
     SET = await API.saveSettings({
       shop_name: ($('#setShop').value || '').trim() || SET.shop_name,
-      shop_phone: ($('#setPhone').value || '').replace(/\D/g, ''),
+      shop_phone: digitsOnly($('#setPhone').value),
       shop_email: ($('#setEmail').value || '').trim(),
       supervisor_name: supName
     });
