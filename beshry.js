@@ -455,7 +455,12 @@ function screenCust() {
         </article>`;
       }).join('') : '<div class="empty">مفيش صنف بالاسم ده — جرب كلمة تانية</div>'}
     </div>
-    <div class="admin-door"><button class="quiet" data-go="myorders">طلباتي</button><button class="quiet" data-go="login"><span class="lock">${ICO.lock}</span>دخول الإدارة</button><button class="quiet" data-go="about">عن التطبيق</button></div>
+    <div class="admin-door"><button class="quiet" data-go="about">عن التطبيق</button></div>
+    <nav class="custfoot">
+      <button class="cf" data-go="myorders">طلباتي</button>
+      <button class="cf admin" data-go="login"><span class="lock">${ICO.lock}</span>دخول الإدارة</button>
+      <button class="cf" data-go="about">عن التطبيق</button>
+    </nav>
     ${cartCount() ? `<div class="cartbar" data-cart="1"><span class="cb-count">${cartCount()}</span><span class="cb-txt">السلة</span><b>${money(cartTotal())} ج.م</b><span class="cb-go">اعرض ›</span></div>` : ''}
   </div>`;
 }
