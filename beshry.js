@@ -847,7 +847,9 @@ function screenOffline() {
       <h1 class="q">مفيش اتصال</h1>
       <p class="sub">التطبيق مش قادر يوصل لبيانات المحل دلوقتي. اتأكد من النت وجرّب تاني.</p>
       <button class="btn primary wide" id="retryBtn" style="margin-top:14px">حاول تاني</button>
-      ${shopPhone() ? `<a class="btn wide" href="tel:${esc(shopPhone())}" style="margin-top:10px">كلم المحل — ${esc(shopPhone())}</a>` : ''}
+      ${shopPhone()
+        ? `<a class="btn wide" href="tel:${esc(shopPhone())}" style="margin-top:10px">كلم المحل — ${esc(shopPhone())}</a>`
+        : '<p class="tiny" style="margin-top:10px">رقم المحل هيتسجل أول ما تفتح التطبيق والنت شغال.</p>'}
       <p class="tiny">سلة الطلبات اللي على جهازك محفوظة زي ما هي، وهترجع لوحدها لما النت يرجع.</p>
     </div>
   </div>`;
@@ -1718,7 +1720,7 @@ async function boot() {
     /* بنحفظ اسم المحل ورقمه على الجهاز — شاشة «مفيش اتصال» بتعرضهم
        عشان العميل يلاقي حد يكلمه وهو مش قادر يوصل للقاعدة. */
     try {
-      if (SET && (SET.shop_phone || SET.shop_name)) {
+      if (SET && SET.shop_phone) {
         localStorage.setItem('beshry_shop_cache', JSON.stringify({ phone: SET.shop_phone || '', name: SET.shop_name || '' }));
       }
     } catch (e2) {}
