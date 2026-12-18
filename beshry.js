@@ -1540,11 +1540,31 @@ async function reportHTML() {
 /* ============================================================
    التشغيل
    ============================================================ */
+/* تنظيف مرة واحدة: النسخ القديمة كانت بتحفظ قاعدة محلية كاملة على الجهاز
+   تحت المفتاح beshry_app_v4 (وفيها كانت بتتزرع بيانات). في وضع القاعدة
+   مفيش أي حاجة في التطبيق بتقرا المفتاح ده، فبنمسحه مرة واحدة — بس لو
+   مفيهوش طلبات، عشان منضيّعش طلبات حقيقية اتعملت قبل ما القاعدة تتظبط.
+   سلة العميل (beshry_cart) وآخر طلب وطلباتي مش بتتمس. */
+function cleanupLocalLeftovers() {
+  try {
+    if (localStorage.getItem('beshry_local_clean_v1')) return;
+    const raw = localStorage.getItem('beshry_app_v4');
+    if (raw) {
+      let o = null;
+      try { o = JSON.parse(raw); } catch (e) { o = null; }
+      const orders = (o && Array.isArray(o.orders)) ? o.orders.length : 0;
+      if (!orders) localStorage.removeItem('beshry_app_v4');
+    }
+    localStorage.setItem('beshry_local_clean_v1', '1');
+  } catch (e) {}
+}
+
 async function boot() {
   try {
     window.__MODE = await API.probe();
     window.__LOCAL = (window.__MODE === 'local');
   } catch (e) { window.__LOCAL = true; }
+  if (!window.__LOCAL) cleanupLocalLeftovers();
   try {
     SET = await API.settings();
   } catch (e) {
