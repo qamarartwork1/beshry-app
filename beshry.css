@@ -63,7 +63,7 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .hdr{background:none;color:var(--bm-cream);position:relative;padding:16px 0 12px}
 .hdr::after{content:none}
 .hdr-lock{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px}
-.hdr-logo{height:44px;width:auto;max-width:120px;object-fit:contain;flex:0 0 auto}
+.hdr-logo{height:56px;width:auto;max-width:150px;object-fit:contain;flex:0 0 auto}
 .hdr-txt{display:flex;flex-direction:column;align-items:stretch;line-height:1.2;min-width:0;text-align:right}
 .hdr-name{font-family:var(--bm-font-display);font-weight:800;font-size:26px;line-height:1.15;letter-spacing:-.2px;color:var(--bm-cream)}
 .hdr-slogan{font-size:13.5px;font-weight:400;color:var(--bm-gray);margin-top:3px}
