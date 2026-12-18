@@ -12,6 +12,7 @@ let cart = [];                 // [{pid,name,price,unit,qty}]
 let route = 'cust';
 let loginRole = 'supervisor';
 let pin = '';
+let justSetCode = '';   // الكود اللي اتحدد لسه — بندخل بيه على طول بعد شاشة الاسترجاع
 let loginMode = 'pin';
 let shownRecovery = '';
 let pendingDriver = null;
@@ -37,6 +38,7 @@ const ICO = {
   note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 19.6h3.9L19.8 8.1a2.1 2.1 0 0 0-3-3L5.3 16.6z"/><path d="M14.4 6.6 17.4 9.6"/></svg>',
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.8" y="10.4" width="14.4" height="9.8" rx="2.6"/><path d="M8.2 10.4V7.9a3.8 3.8 0 0 1 7.6 0v2.5"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.6"/><path d="M19.6 19.6 15.4 15.4"/></svg>',
+  pkg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 20.4 7.6v8.8L12 20.8 3.6 16.4V7.6z"/><path d="M3.6 7.6 12 12l8.4-4.4"/><path d="M12 12v8.8"/></svg>',
   wifioff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 8.6a15.4 15.4 0 0 1 17.2 0"/><path d="M6.6 12.3a10.6 10.6 0 0 1 10.8 0"/><path d="M9.8 15.8a5.8 5.8 0 0 1 4.4 0"/><circle cx="12" cy="19" r="1.15" fill="currentColor" stroke="none"/><path d="M3.6 3.6 20.4 20.4"/></svg>'
 };
 
@@ -76,7 +78,16 @@ function imgSrc(p) {
 }
 document.addEventListener('error', e => {
   const el = e.target;
-  if (el && el.tagName === 'IMG' && el.classList && el.classList.contains('pimg-i')) el.remove();
+  if (el && el.tagName === 'IMG' && el.classList && el.classList.contains('pimg-i')) {
+    const host = el.parentElement;
+    el.remove();
+    if (host && !host.querySelector('.ph-icon')) {
+      const ph = document.createElement('span');
+      ph.className = 'ph-icon';
+      ph.innerHTML = ICO.pkg;
+      host.appendChild(ph);
+    }
+  }
 }, true);
 document.addEventListener('load', e => {
   const el = e.target;
@@ -168,7 +179,11 @@ async function verifySession() {
   const sig = await sha256hex([secret, session.role, session.id, session.issued].join('|'));
   return !!sig && sig === session.sig;
 }
-function clearSession() { session = null; saveSession(); }
+function clearSession() {
+  session = null; saveSession();
+  try { localStorage.removeItem('beshry_sb_session'); } catch (e) {}
+  try { if (typeof API !== 'undefined' && API.logout) API.logout(); } catch (e) {}
+}
 function cartCount() { return cart.reduce((a, i) => a + i.qty, 0); }
 function cartTotal() { return Math.round(cart.reduce((a, i) => a + i.price * i.qty, 0) * 100) / 100; }
 
@@ -413,7 +428,8 @@ function screenCust() {
     if (ui.cat !== 'الكل' && p.cat !== ui.cat) return false;
     if (!term) return true;
     const hay = normAr(p.name) + ' ' + normAr(p.cat);
-    return term.split(' ').every(w => hay.indexOf(w) > -1);
+    const words = hay.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    return term.split(' ').filter(Boolean).every(w => words.some(x => x === w));
   });
   return `
   <div class="wrap">
@@ -518,7 +534,8 @@ function screenTrack(order) {
       <div class="lrow small"><span>العنوان</span><b>${esc(order.address)}</b></div>
     </div>
     ${order.driver_name ? `<div class="card drvcard"><div class="lrow2"><b>الطيار</b><span>${esc(order.driver_name)}</span></div>
-      ${order.driver_phone ? `<a class="btn wide" href="tel:${esc(order.driver_phone)}" style="margin-top:10px;display:block;text-align:center;text-decoration:none">اتصل بالطيار</a>` : ''}
+      ${order.driver_phone ? `<div class="lrow"><span>تليفونه</span><b dir="ltr">${esc(order.driver_phone)}</b></div>
+      <a class="btn wide" href="tel:${esc(order.driver_phone)}" style="margin-top:10px;display:block;text-align:center;text-decoration:none">اتصل بالطيار</a>` : ''}
       <p class="tiny" style="margin:8px 0 0">لو محتاج تطمن على الطلب، كلمه على الرقم ده.</p></div>` : ''}
     <div class="card" style="margin-top:12px"><div class="lrow2"><b>رقم طلبك</b><span class="code">${esc(order.code)}</span></div>
       <p class="tiny" style="margin:8px 0 0">احتفظ بالرقم ده — المحل بيعرفه بيه. مش محتاج تسجل دخول ولا تعمل حساب.</p></div>
@@ -756,6 +773,7 @@ async function paintSup() {
   }
   if (ui.supTab === 'reports') { body.innerHTML = await reportHTML(); return; }
   const prods = await API.allProducts();
+  const me = (await API.me()) || {};
   body.innerHTML = `
     <div class="card" style="margin-top:12px">
       <label class="switch">
@@ -783,7 +801,7 @@ async function paintSup() {
       <div class="grid2" style="margin-top:12px">
         <div class="field"><label>اسم المحل</label><input id="setShop" value="${esc(SET.shop_name || '')}"></div>
         <div class="field"><label>تليفون المحل</label><input id="setPhone" inputmode="tel" value="${esc(SET.shop_phone || '')}"></div>
-        <div class="field"><label>إيميل الإدارة</label><input id="setEmail" type="email" inputmode="email" dir="ltr" value="${esc(SET.shop_email || '')}" placeholder="name@example.com"></div>
+        <div class="field"><label>إيميل الإدارة</label><input id="setEmail" type="email" inputmode="email" dir="ltr" value="${esc(me.email || SET.shop_email || '')}" placeholder="name@example.com"></div>
         <div class="field"><label>اسم المشرف</label><input id="setSupName" value="${esc(SET.supervisor_name || (session && session.name) || '')}" placeholder="الاسم اللي يظهر في اللوحة"></div>
       </div>
       <div class="lrow" style="margin-top:10px"><span>كود الدخول</span><b>${SET.supervisor_code_hash ? 'محدد' : 'لسه ما اتحددش'}</b></div>
@@ -1076,7 +1094,15 @@ document.addEventListener('click', async e => {
     return;
   }
   if (t.id === 'recOk') {
-    if (session && session.role === 'supervisor') { loginMode = 'pin'; go('sup'); return; }
+    if (session && session.role === 'supervisor') { loginMode = 'pin'; justSetCode = ''; go('sup'); return; }
+    if (justSetCode) {
+      const c = justSetCode; justSetCode = '';
+      const r = await API.supervisorByCode(c);
+      if (r) {
+        await startSession('supervisor', 'sup', (r.name || 'المشرف'), SET.supervisor_code_hash);
+        loginMode = 'pin'; ui.supTab = 'orders'; ui.filter = 'all'; go('sup'); return;
+      }
+    }
     loginMode = 'pin'; render(); return;
   }
   if (t.id === 'ncSave') {
@@ -1094,6 +1120,7 @@ document.addEventListener('click', async e => {
     }
     const rec = genRecovery();
     await API.setSupervisorCode(c1, rec);
+    justSetCode = c1;
     SET = await API.settings();
     shownRecovery = (typeof window.__SB_NEW_RECOVERY === 'string' && window.__SB_NEW_RECOVERY) || rec;
     loginMode = 'showrec'; render();
@@ -1255,8 +1282,9 @@ async function submitPin() {
 }
 
 async function submitPinInner(err) {
-  if (await API.supervisorByCode(pin)) {
-    await startSession('supervisor', 'sup', ((SET && SET.supervisor_name) || 'المشرف'), SET.supervisor_code_hash);
+  const supLogin = await API.supervisorByCode(pin);
+  if (supLogin) {
+    await startSession('supervisor', 'sup', ((supLogin && supLogin.name) || (SET && SET.supervisor_name) || 'المشرف'), SET.supervisor_code_hash);
     ui.supTab = 'orders'; ui.filter = 'all';
     pin = ''; go('sup'); return;
   }

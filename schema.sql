@@ -174,9 +174,11 @@ begin
     h := coalesce(current_setting('request.headers', true), '{}')::json;
   exception when others then h := '{}'::json;
   end;
+  /* مفتاح ثابت: معرّف الجهاز اللي التطبيق بيبعته، وإلا أول IP في x-forwarded-for، وإلا unknown.
+     معرّف الجهاز الأول عشان لو أكتر من جهاز ورا نفس الشبكة ما يقفلوش على بعض. */
   return coalesce(
-    nullif(split_part(coalesce(h->>'x-forwarded-for',''), ',', 1), ''),
-    nullif(h->>'x-device-id',''),
+    nullif(btrim(coalesce(h->>'x-device-id','')), ''),
+    nullif(btrim(split_part(split_part(coalesce(h->>'x-forwarded-for',''), ',', 1), ':', 1)), ''),
     'unknown');
 end $$;
 
@@ -262,7 +264,7 @@ returns json language sql security definer set search_path = public, extensions 
   /* بيانات عامة للعميل بس: مفيش اسم ولا تليفون مشرف هنا.
      اسم المشرف بييجي من supervisor_login (بجلسة) مش من الدالة المفتوحة دي. */
   select json_build_object('has_code', supervisor_code is not null,
-                           'shop_name', shop_name, 'shop_phone', shop_phone, 'shop_email', shop_email,
+                           'shop_name', shop_name, 'shop_phone', shop_phone,
                            'slogan', slogan,
                            'free_delivery', free_delivery,
                            'free_delivery_until', free_delivery_until,
@@ -740,12 +742,34 @@ begin
   s := private._sess(p_token, 'supervisor');
   return coalesce((
     select json_agg(json_build_object(
-      'id', id, 'name', name, 'price', price, 'unit', unit, 'cat', cat,
+      'id', id, 'name', name, 'price', price, 'offer_price', offer_price, 'unit', unit, 'cat', cat,
       'sub', sub, 'sort', sort, 'active', active, 'img', img) order by sort)
     from products
   ), '[]'::json);
 end $$;
 grant execute on function supervisor_products(text) to anon, authenticated;
+
+-- بيانات المشرف بجلسة: الاسم والتليفون والإيميل (مش من الدالة المفتوحة)
+create or replace function supervisor_me(p_token text)
+returns json language plpgsql security definer set search_path = public, extensions as $$
+declare s sessions;
+begin
+  s := private._sess(p_token, 'supervisor');
+  return (select json_build_object('name', supervisor_name, 'phone', supervisor_phone, 'email', shop_email)
+          from settings where id = 1);
+end $$;
+grant execute on function supervisor_me(text) to anon, authenticated;
+
+-- خروج: الجلسة بتتمسح من السيرفر مش من المتصفح بس
+create or replace function session_logout(p_token text)
+returns json language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if p_token is not null and length(p_token) > 0 then
+    delete from sessions where token_hash = encode(extensions.digest(p_token,'sha256'),'hex');
+  end if;
+  return json_build_object('ok', true);
+end $$;
+grant execute on function session_logout(text) to anon, authenticated;
 
 create or replace function supervisor_change_code(p_token text, p_new text, p_recovery_new text)
 returns json language plpgsql security definer set search_path = public, extensions as $$

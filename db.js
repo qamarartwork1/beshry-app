@@ -110,10 +110,27 @@ function sbSaveSession(token, role) {
 }
 function sbToken() { if (!SB_TOKEN) sbLoadSession(); return SB_TOKEN; }
 
+/* معرّف جهاز ثابت — بيستخدم كمفتاح قفل المحاولات */
+const SB_DEVICE_KEY = 'beshry_device_id';
+function sbDeviceId() {
+  try {
+    let v = localStorage.getItem(SB_DEVICE_KEY);
+    if (!v) {
+      const b = new Uint8Array(9);
+      if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(b);
+      else for (let i = 0; i < 9; i++) b[i] = Math.floor(Math.random() * 256);
+      v = Array.from(b).map(x => x.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem(SB_DEVICE_KEY, v);
+    }
+    return v;
+  } catch (e) { return 'no-storage'; }
+}
+
 async function sbRpc(fn, args) {
   const res = await fetch(SB_URL + '/rest/v1/rpc/' + fn, {
     method: 'POST',
-    headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+    headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json',
+               'x-device-id': sbDeviceId() },
     body: JSON.stringify(args || {})
   });
   const txt = await res.text();
@@ -200,6 +217,9 @@ const SB = {
     } catch (e) { console.warn('beshry: supabase products unavailable, using the local catalogue'); }
     return null;
   },
+  async me() { try { return await sbRpc('supervisor_me', { p_token: sbToken() }); } catch (e) { return null; } },
+  async logout() { const t = sbToken(); sbSaveSession(null, null);
+    try { if (t) await sbRpc('session_logout', { p_token: t }); } catch (e) {} return true; },
   async handover(confirmWord) {
     return await sbRpc('supervisor_handover', { p_token: sbToken(), p_confirm: String(confirmWord || '') });
   },
@@ -241,7 +261,7 @@ const SB = {
   async supervisorByCode(code) { try {
       const r = await sbRpc('supervisor_login', { p_code: code });
       sbSaveSession(r.token, 'supervisor');
-      return true;
+      return { name: (r && r.name) || '', shop_name: (r && r.shop_name) || '' };
     } catch (e) {
       if (e.status === 429) throw new Error('too-many-attempts');
       return false;
@@ -336,6 +356,8 @@ const API = {
     return p;
   },
 
+  async me() { const st = dbLoad().settings || {}; return { name: st.supervisor_name || '', phone: st.supervisor_phone || '', email: st.shop_email || '' }; },
+  async logout() { return true; },
   async handover(confirmWord) {
     if (String(confirmWord || '').trim() !== 'تسليم') throw new Error('confirm-required');
     const d = dbLoad();
@@ -506,7 +528,7 @@ function waLink(phone, text) { return 'https://wa.me/2' + String(phone).replace(
     'updateProduct','addProduct','drivers','allDrivers','setDriverActive','setDriverPhone',
     'setDriverTempCode','addDriver','driverByCode','driver','driverCodeHashes','setDriverCode',
     'supervisorByCode','supervisorHasCode','setSupervisorCode','setSupervisorRecovery',
-    'checkSupervisorRecovery','createOrder','orders','order','updateOrder','track','handover'];
+    'checkSupervisorRecovery','createOrder','orders','order','updateOrder','track','handover','me','logout'];
   NAMES.forEach(function (k) {
     var local = API[k], remote = SB[k];
     if (typeof local !== 'function' || typeof remote !== 'function') return;

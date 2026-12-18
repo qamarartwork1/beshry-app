@@ -146,11 +146,12 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .prow{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:2px}
 .price{font-family:var(--bm-font-display);font-weight:800;font-size:19px;line-height:24px;letter-spacing:-.3px;color:var(--bm-navy);font-variant-numeric:tabular-nums}
 .price small{font-family:var(--bm-font-body);font-weight:400;color:var(--bm-gold-text);font-size:12px;margin-inline-start:3px}
-.add{width:40px;height:40px;border-radius:var(--bm-r-pill);background:var(--bm-gold);color:var(--bm-black);
+.add{width:44px;height:44px;border-radius:var(--bm-r-pill);background:var(--bm-gold);color:var(--bm-black);
   font-size:24px;font-weight:700;line-height:1;display:grid;place-items:center;transition:transform .14s var(--bm-ease),background .14s var(--bm-ease)}
 .add:active{background:var(--bm-gold-press);transform:scale(.94)}
 .step{display:flex;flex-direction:row-reverse;align-items:center;gap:0;background:var(--bm-gold-soft);border-radius:var(--bm-r-pill);overflow:hidden;height:40px}
-.step button{width:38px;height:40px;font-size:20px;font-weight:700;color:var(--bm-gold-text);display:grid;place-items:center}
+/* ازرار + و- بمقاس لمس 44 */
+.step button{width:44px;height:44px;font-size:20px;font-weight:700;color:var(--bm-gold-text);display:grid;place-items:center}
 .step span{min-width:26px;text-align:center;font-weight:700;font-family:var(--bm-font-display);font-size:15px;color:var(--bm-gold-text)}
 
 /* ---------- شريط السلة ---------- */
@@ -286,7 +287,7 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 
 /* ---------- باب الإدارة ---------- */
 .admin-door{display:flex;justify-content:center;margin:28px 0 8px}
-.admin-door .quiet{display:inline-flex;align-items:center;gap:7px;color:var(--bm-gray);font-size:13px;padding:10px 14px;border-radius:var(--bm-r-md)}
+.admin-door .quiet{display:inline-flex;align-items:center;justify-content:center;gap:7px;color:var(--bm-gray);font-size:13.5px;min-height:44px;padding:10px 14px;border-radius:var(--bm-r-md)}
 .admin-door .quiet .lock{display:inline-flex}
 .admin-door .quiet svg{width:14px;height:14px}
 .admin-door .quiet:active{background:var(--bm-line)}
@@ -496,3 +497,13 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
     radial-gradient(120% 180% at 16% 0%, rgba(255,255,255,.30) 0%, rgba(255,255,255,0) 40%),
     linear-gradient(100deg,#E8B41C 0%,#D9A514 50%,#C0920F 100%);
   box-shadow:0 1px 0 rgba(0,0,0,.10) inset}
+
+/* ايقونة بديلة محترمة لاي صنف من غير صورة */
+.ph-icon{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--bm-muted);opacity:.55}
+.ph-icon svg{width:46%;height:46%;max-width:64px;max-height:64px}
+.pimg:has(.ph-icon) > svg,.pd-img:has(.ph-icon) > svg{display:none}
+/* شرايح الاقسام: مفيش قص عند 360 */
+.subrow,.chips{display:flex;gap:8px;overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px;scrollbar-width:none}
+.subrow::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+.subchip,.chips .chip{flex:0 0 auto}
+@media (max-width:360px){ .tile{min-width:74px} }
