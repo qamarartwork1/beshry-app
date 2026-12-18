@@ -52,3 +52,27 @@
 
 ## 9) مصادر الأسعار مخفية
 - source_url وprice_read_on في البيانات بس، مش في الواجهة.
+
+## 10) حِصن: pgcrypto
+- كان: `create extension pgcrypto` من غير سكيما، ودوال بتستخدم crypt/digest من غير ما تضمن إنها في الـsearch_path.
+- بقى: `create schema if not exists extensions; create extension if not exists pgcrypto with schema extensions;` (سطر ١٠-١١)، وكل دالة بقت `set search_path = public, extensions` (صفر دوال بـpublic لوحدها).
+- يتأكد: `select extnamespace::regnamespace from pg_extension where extname='pgcrypto'` = extensions، و`supervisor_login` بترجع بدل ما تفشل.
+
+## 11) حِصن: دوال مساعدة مكشوفة لـanon
+- كان: `_code_problem` / `_throttle` / `_new_session` / `_sess` / `_attempt` في public، والـrevoke من public بس. أي حد معاه anon key ينادي `_new_session('supervisor', null)`.
+- بقى: كلها في سكيما `private` (تعريفات من سطر ١٥٢)، `revoke all on schema private from public, anon, authenticated` + `revoke all on all functions in schema private` (سطر ٦٦٦)، والنسخ القديمة من public بتتمسح بـ`drop function if exists public._…` (سطر ٦٧٠+).
+- يتأكد: `POST /rest/v1/rpc/_new_session` بالـanon key لازم يرجع 404 (الدالة مش في public).
+
+## 12) حِصن: order_create بيرفض معرّفات p-
+- كان: `nullif(item->>'product_id','')::uuid` → p-1 بيرمي invalid input syntax for uuid.
+- بقى: المعرّف بيتقرا نص، لو uuid يدوّر بالـid، وإلا يدوّر بـ`products.img` (وهي نفسها p-1…p-194) — والسعر دايمًا من القاعدة (سطر ٣٨٢-٣٩٣).
+- يتأكد: order_create بعنصر product_id = 'p-1' بيرجع كود طلب.
+
+## 13) حِصن: price_changes
+- الجدول موجود في schema.sql من سطر ١٢١ (بالـRLS) ومن سطر ٤٩٥ الدوال بتكتب فيه. المشكلة إن الملف مااتنفذش كامل على القاعدة.
+- يتأكد: `select to_regclass('public.price_changes')` مش null بعد تنفيذ الملف.
+
+## 14) حِصن: القفل على الدور مش المصدر
+- كان: `_throttle` بيعدّ الفشل بـscope بس، فأي حد يفشل ٥ مرات يقفل دخول المشرف للجميع.
+- بقى: عمود `src` في login_attempts (سطر ١٤٨)، و`private._src()` بتجيب أول IP من الهيدر أو معرّف الجهاز (سطر ١٥٢)، والعدّ بقى على (scope + src).
+- يتأكد: ٥ محاولات فاشلة من جهازين مختلفين متقفلش دخول التالت.

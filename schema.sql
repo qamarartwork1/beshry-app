@@ -7,7 +7,8 @@
 -- نفسها مقفولة على anon. القراءة العامة الوحيدة هي كتالوج المنتجات.
 -- ==========================================================
 
-create extension if not exists pgcrypto;
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
 
 -- ---------- الجداول ----------
 create table if not exists settings (
@@ -132,37 +133,59 @@ alter table price_changes enable row level security;
 -- لا سياسات كتابة لأي جدول: كل الكتابة عبر الدوال تحت (SECURITY DEFINER).
 
 
+-- ---------- سكيما خاصة للمساعدات (مش مكشوفة لـPostgREST) ----------
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
 -- ---------- قفل المحاولات ----------
 create table if not exists login_attempts (
   id       bigserial primary key,
-  scope    text not null,          -- supervisor | driver | code-set
+  scope    text not null,             -- supervisor | driver | code-set | track
+  src      text not null default '',  -- مصدر المحاولة (IP/جهاز) — القفل عليه مش على الدور
   ok       boolean not null,
   at       timestamptz not null default now()
 );
-create index if not exists login_attempts_scope_idx on login_attempts (scope, at desc);
+alter table login_attempts add column if not exists src text not null default '';
+create index if not exists login_attempts_scope_idx on login_attempts (scope, src, at desc);
 
-create or replace function _throttle(p_scope text)
+/* مصدر المحاولة: أول IP في الهيدر، وإلا معرّف الجهاز اللي التطبيق بيبعته، وإلا unknown */
+create or replace function private._src()
+returns text language plpgsql stable as $$
+declare h json;
+begin
+  begin
+    h := coalesce(current_setting('request.headers', true), '{}')::json;
+  exception when others then h := '{}'::json;
+  end;
+  return coalesce(
+    nullif(split_part(coalesce(h->>'x-forwarded-for',''), ',', 1), ''),
+    nullif(h->>'x-device-id',''),
+    'unknown');
+end $$;
+
+create or replace function private._throttle(p_scope text)
 returns void language plpgsql security definer set search_path = public, extensions as $$
-declare fails int;
+declare fails int; v_src text := private._src();
 begin
   select count(*) into fails from login_attempts
-   where scope = p_scope and ok = false and at > now() - interval '15 minutes';
+   where scope = p_scope and src = v_src and ok = false and at > now() - interval '15 minutes';
   if fails >= 5 then
     raise exception 'too-many-attempts' using errcode = '42900';
   end if;
 end $$;
 
-create or replace function _attempt(p_scope text, p_ok boolean)
+create or replace function private._attempt(p_scope text, p_ok boolean)
 returns void language plpgsql security definer set search_path = public, extensions as $$
+declare v_src text := private._src();
 begin
-  insert into login_attempts (scope, ok) values (p_scope, p_ok);
+  insert into login_attempts (scope, src, ok) values (p_scope, v_src, p_ok);
   if p_ok then
-    delete from login_attempts where scope = p_scope and ok = false;
+    delete from login_attempts where scope = p_scope and src = v_src and ok = false;
   end if;
 end $$;
 
 -- ---------- مساعدات ----------
-create or replace function _sess(p_token text, p_role text default null)
+create or replace function private._sess(p_token text, p_role text default null)
 returns sessions language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
@@ -176,7 +199,7 @@ begin
   return s;
 end $$;
 
-create or replace function _new_session(p_role text, p_driver uuid)
+create or replace function private._new_session(p_role text, p_driver uuid)
 returns text language plpgsql security definer set search_path = public, extensions as $$
 declare t text := encode(gen_random_bytes(32),'hex');
 begin
@@ -186,7 +209,7 @@ begin
 end $$;
 
 -- ---------- الأكواد: قواعد الضعف والقواعد المشتركة ----------
-create or replace function _code_problem(p_code text)
+create or replace function private._code_problem(p_code text)
 returns text language plpgsql security definer set search_path = public, extensions as $$
 declare ph text; d text[]; i int;
 begin
@@ -232,20 +255,20 @@ create or replace function supervisor_set_code(p_new text, p_recovery text, p_ol
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare st settings; prob text;
 begin
-  perform _throttle('code-set');
+  perform private._throttle('code-set');
   select * into st from settings where id = 1;
 
   -- لو فيه كود متعيّن، لازم الكود القديم يتبعت ويطابق. مش شرط على وجوده وبس.
   if st.supervisor_code is not null then
     if p_old is null or st.supervisor_code <> crypt(p_old, st.supervisor_code) then
-      perform _attempt('code-set', false);
+      perform private._attempt('code-set', false);
       raise exception 'wrong-code' using errcode = '28000';
     end if;
   end if;
 
-  prob := _code_problem(p_new);
+  prob := private._code_problem(p_new);
   if prob is not null then
-    perform _attempt('code-set', false);
+    perform private._attempt('code-set', false);
     raise exception '%', prob using errcode = '22023';
   end if;
 
@@ -255,7 +278,7 @@ begin
          updated_at = now()
    where id = 1;
 
-  perform _attempt('code-set', true);
+  perform private._attempt('code-set', true);
   delete from sessions;                       -- كل الجلسات القديمة بتبطل مع تغيير الكود
   return json_build_object('ok', true);
 end $$;
@@ -264,19 +287,19 @@ create or replace function supervisor_reset_by_recovery(p_recovery text, p_new t
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare st settings; prob text;
 begin
-  perform _throttle('code-set');
+  perform private._throttle('code-set');
   select * into st from settings where id = 1;
   if st.supervisor_recovery is null or st.supervisor_recovery <> crypt(upper(p_recovery), st.supervisor_recovery) then
-    perform _attempt('code-set', false);
+    perform private._attempt('code-set', false);
     raise exception 'wrong-recovery' using errcode = '28000';
   end if;
-  prob := _code_problem(p_new);
+  prob := private._code_problem(p_new);
   if prob is not null then raise exception '%', prob using errcode = '22023'; end if;
   update settings set supervisor_code = crypt(p_new, gen_salt('bf')),
                       supervisor_recovery = crypt(upper(p_recovery_new), gen_salt('bf')),
                       updated_at = now()
   where id = 1;
-  perform _attempt('code-set', true);
+  perform private._attempt('code-set', true);
   delete from sessions;
   return json_build_object('ok', true);
 end $$;
@@ -285,14 +308,14 @@ create or replace function supervisor_login(p_code text)
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare st settings;
 begin
-  perform _throttle('supervisor');
+  perform private._throttle('supervisor');
   select * into st from settings where id = 1;
   if st.supervisor_code is null or st.supervisor_code <> crypt(p_code, st.supervisor_code) then
-    perform _attempt('supervisor', false);
+    perform private._attempt('supervisor', false);
     raise exception 'wrong-code' using errcode = '28000';
   end if;
-  perform _attempt('supervisor', true);
-  return json_build_object('token', _new_session('supervisor', null),
+  perform private._attempt('supervisor', true);
+  return json_build_object('token', private._new_session('supervisor', null),
                            'name', st.supervisor_name, 'shop_name', st.shop_name);
 end $$;
 
@@ -301,16 +324,16 @@ create or replace function driver_login(p_code text)
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare d drivers;
 begin
-  perform _throttle('driver');
+  perform private._throttle('driver');
   select * into d from drivers
    where active and code_hash is not null and code_hash = crypt(p_code, code_hash) limit 1;
   if not found then
-    perform _attempt('driver', false);
+    perform private._attempt('driver', false);
     raise exception 'wrong-code' using errcode = '28000';
   end if;
-  perform _attempt('driver', true);
+  perform private._attempt('driver', true);
   update drivers set last_login_at = now() where id = d.id;
-  return json_build_object('token', _new_session('driver', d.id),
+  return json_build_object('token', private._new_session('driver', d.id),
                            'id', d.id, 'name', d.name, 'must_change', d.must_change);
 end $$;
 
@@ -318,8 +341,8 @@ create or replace function driver_set_code(p_token text, p_new text)
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions; prob text;
 begin
-  s := _sess(p_token, 'driver');
-  prob := _code_problem(p_new);
+  s := private._sess(p_token, 'driver');
+  prob := private._code_problem(p_new);
   if prob is not null then raise exception '%', prob using errcode = '22023'; end if;
   update drivers set code_hash = crypt(p_new, gen_salt('bf')), must_change = false where id = s.driver_id;
   delete from sessions where driver_id = s.driver_id and token_hash <> s.token_hash;
@@ -331,7 +354,7 @@ create or replace function order_create(p_order jsonb, p_items jsonb)
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare
   v_order uuid; v_code text; v_total numeric(10,2) := 0; v_line numeric(10,2);
-  item jsonb; v_price numeric(10,2); v_pname text; v_punit text; v_pid uuid; v_qty numeric(10,3);
+  item jsonb; v_price numeric(10,2); v_pname text; v_punit text; v_pid uuid; v_ref text; v_qty numeric(10,3);
   tries int := 0;
 begin
   if p_items is null or jsonb_array_length(p_items) = 0 then
@@ -356,11 +379,18 @@ begin
   returning id into v_order;
 
   for item in select * from jsonb_array_elements(p_items) loop
-    v_pid := nullif(item->>'product_id','')::uuid;
-    if v_pid is null then raise exception 'product-required' using errcode = '22023'; end if;
+    v_ref := nullif(item->>'product_id','');
+    if v_ref is null then raise exception 'product-required' using errcode = '22023'; end if;
 
-    select p.id, p.name, p.price, p.unit into v_pid, v_pname, v_price, v_punit
-      from products p where p.id = v_pid and p.active;
+    /* الكتالوج المحلي معرّفاته p-1 … p-194 وهي نفسها اسم الصورة.
+       لو المعرّف uuid ندوّر بالـid، وإلا ندوّر بالـimg. السعر دايمًا من القاعدة. */
+    if v_ref ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then
+      select p.id, p.name, p.price, p.unit into v_pid, v_pname, v_price, v_punit
+        from products p where p.id = v_ref::uuid and p.active;
+    else
+      select p.id, p.name, p.price, p.unit into v_pid, v_pname, v_price, v_punit
+        from products p where p.img = v_ref and p.active;
+    end if;
     if v_pname is null then raise exception 'product-unavailable' using errcode = '22023'; end if;
 
     v_qty := coalesce((item->>'qty')::numeric, 0);
@@ -382,16 +412,16 @@ create or replace function order_track(p_code text, p_phone_tail text)
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare o orders; items json;
 begin
-  perform _throttle('track');
+  perform private._throttle('track');
   select * into o from orders
    where code = upper(trim(p_code))
      and right(regexp_replace(customer_phone,'\D','','g'), 4)
        = right(regexp_replace(coalesce(p_phone_tail,''),'\D','','g'), 4);
   if not found then
-    perform _attempt('track', false);
+    perform private._attempt('track', false);
     return null;
   end if;
-  perform _attempt('track', true);
+  perform private._attempt('track', true);
   select json_agg(json_build_object('name', name, 'qty', qty, 'line_total', line_total)) into items
     from order_items where order_id = o.id;
   return json_build_object('id', o.id, 'code', o.code, 'status', o.status, 'total', o.total,
@@ -402,7 +432,7 @@ create or replace function supervisor_orders(p_token text, p_status text default
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
-  s := _sess(p_token, 'supervisor');
+  s := private._sess(p_token, 'supervisor');
   return coalesce((
     select json_agg(x order by x.created_at desc)
     from (
@@ -419,7 +449,7 @@ create or replace function supervisor_assign(p_token text, p_order uuid, p_drive
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
-  s := _sess(p_token, 'supervisor');
+  s := private._sess(p_token, 'supervisor');
   update orders set driver_id = p_driver, status = 'assigned', assigned_at = now()
    where id = p_order and status in ('new','assigned');
   return json_build_object('ok', true);
@@ -429,7 +459,7 @@ create or replace function driver_orders(p_token text)
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
-  s := _sess(p_token, 'driver');
+  s := private._sess(p_token, 'driver');
   return coalesce((
     select json_agg(x order by x.created_at desc) from (
       select o.*, (select json_agg(json_build_object('name',name,'qty',qty,'line_total',line_total))
@@ -445,7 +475,7 @@ create or replace function driver_set_status(p_token text, p_order uuid, p_statu
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
-  s := _sess(p_token, 'driver');
+  s := private._sess(p_token, 'driver');
   if p_status not in ('onway','done') then raise exception 'bad-status' using errcode = '22023'; end if;
   update orders
      set status = p_status,
@@ -460,7 +490,7 @@ create or replace function supervisor_set_order_status(p_token text, p_order uui
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
-  s := _sess(p_token, 'supervisor');
+  s := private._sess(p_token, 'supervisor');
   if p_status not in ('new','assigned','onway','done','cancel') then raise exception 'bad-status' using errcode = '22023'; end if;
   update orders set status = p_status,
                     cancelled_at = case when p_status = 'cancel' then now() else cancelled_at end
@@ -473,7 +503,7 @@ create or replace function supervisor_upsert_product(p_token text, p jsonb)
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions; pid uuid; v_old numeric(10,2); v_name text;
 begin
-  s := _sess(p_token, 'supervisor');
+  s := private._sess(p_token, 'supervisor');
   pid := nullif(p->>'id','')::uuid;
   if pid is null then
     insert into products (name, price, unit, cat, sub, sort, active, img)
@@ -503,7 +533,7 @@ create or replace function supervisor_save_settings(p_token text, p jsonb)
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
-  s := _sess(p_token, 'supervisor');
+  s := private._sess(p_token, 'supervisor');
   update settings set
     shop_name = coalesce(p->>'shop_name', shop_name),
     shop_phone = coalesce(p->>'shop_phone', shop_phone),
@@ -521,8 +551,8 @@ create or replace function supervisor_add_driver(p_token text, p_name text, p_ph
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions; did uuid; prob text;
 begin
-  s := _sess(p_token, 'supervisor');
-  prob := _code_problem(p_temp_code);
+  s := private._sess(p_token, 'supervisor');
+  prob := private._code_problem(p_temp_code);
   if prob is not null then raise exception '%', prob using errcode = '22023'; end if;
   insert into drivers (name, phone, code_hash, must_change)
   values (p_name, coalesce(p_phone,''), crypt(p_temp_code, gen_salt('bf')), true)
@@ -534,9 +564,9 @@ create or replace function supervisor_set_driver(p_token text, p_id uuid, p json
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions; prob text;
 begin
-  s := _sess(p_token, 'supervisor');
+  s := private._sess(p_token, 'supervisor');
   if p ? 'temp_code' then
-    prob := _code_problem(p->>'temp_code');
+    prob := private._code_problem(p->>'temp_code');
     if prob is not null then raise exception '%', prob using errcode = '22023'; end if;
     update drivers set code_hash = crypt(p->>'temp_code', gen_salt('bf')), must_change = true where id = p_id;
   end if;
@@ -551,7 +581,7 @@ create or replace function supervisor_drivers(p_token text)
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
-  s := _sess(p_token, 'supervisor');
+  s := private._sess(p_token, 'supervisor');
   return coalesce((select json_agg(json_build_object(
       'id', id, 'name', name, 'phone', phone, 'active', active,
       'has_code', code_hash is not null, 'must_change', must_change,
@@ -565,7 +595,7 @@ create or replace function supervisor_report(p_token text)
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions; r json;
 begin
-  s := _sess(p_token, 'supervisor');
+  s := private._sess(p_token, 'supervisor');
   with t as (select date_trunc('day', now()) d),
   today as (
     select count(*) n, coalesce(sum(total),0) sales
@@ -631,12 +661,17 @@ begin
 end $$;
 
 -- ---------- صلاحيات التنفيذ ----------
-revoke all on function _sess(text, text) from public;
-revoke all on function _code_problem(text) from public;
-revoke all on function _throttle(text) from public;
-revoke all on function _attempt(text, boolean) from public;
 alter table login_attempts enable row level security;
-revoke all on function _new_session(text, uuid) from public;
+-- المساعدات بقت في private ومش مكشوفة: لا anon ولا authenticated ولا public
+revoke all on schema private from public, anon, authenticated;
+revoke all on all functions in schema private from public, anon, authenticated;
+grant usage on schema private to postgres;
+-- مسح النسخ القديمة من public (لو كانت متعملة قبل كده)
+drop function if exists public._sess(text, text);
+drop function if exists public._code_problem(text);
+drop function if exists public._throttle(text);
+drop function if exists public._attempt(text, boolean);
+drop function if exists public._new_session(text, uuid);
 grant execute on function supervisor_state() to anon, authenticated;
 grant execute on function supervisor_set_code(text, text, text) to anon, authenticated;
 grant execute on function supervisor_reset_by_recovery(text, text, text) to anon, authenticated;
@@ -659,10 +694,10 @@ grant execute on function supervisor_report(text) to anon, authenticated;
 
 -- ---------- إضافة: كل الأصناف للمشرف + تغيير الكود بجلسة صحيحة ----------
 create or replace function supervisor_products(p_token text)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
-  s := _sess(p_token, 'supervisor');
+  s := private._sess(p_token, 'supervisor');
   return coalesce((
     select json_agg(json_build_object(
       'id', id, 'name', name, 'price', price, 'unit', unit, 'cat', cat,
@@ -673,14 +708,14 @@ end $$;
 grant execute on function supervisor_products(text) to anon, authenticated;
 
 create or replace function supervisor_change_code(p_token text, p_new text, p_recovery_new text)
-returns json language plpgsql security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions; prob text;
 begin
-  s := _sess(p_token, 'supervisor');      -- الجلسة هي الإذن هنا
-  perform _throttle('code-set');
-  prob := _code_problem(p_new);
+  s := private._sess(p_token, 'supervisor');      -- الجلسة هي الإذن هنا
+  perform private._throttle('code-set');
+  prob := private._code_problem(p_new);
   if prob is not null then
-    perform _attempt('code-set', false);
+    perform private._attempt('code-set', false);
     raise exception '%', prob using errcode = '22023';
   end if;
   update settings
@@ -688,7 +723,7 @@ begin
          supervisor_recovery = crypt(upper(p_recovery_new), gen_salt('bf')),
          updated_at = now()
    where id = 1;
-  perform _attempt('code-set', true);
+  perform private._attempt('code-set', true);
   delete from sessions;                   -- كل الجلسات القديمة بتبطل
   return json_build_object('ok', true);
 end $$;
@@ -704,7 +739,7 @@ create or replace function supervisor_price_log(p_token text)
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;
 begin
-  s := _sess(p_token, 'supervisor');
+  s := private._sess(p_token, 'supervisor');
   return coalesce((
     select json_agg(json_build_object('name', name, 'old_price', old_price,
                                       'new_price', new_price, 'at', at) order by at desc)
