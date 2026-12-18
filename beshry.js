@@ -1184,6 +1184,8 @@ document.addEventListener('click', async e => {
       supervisor_name: supName
     });
     if (session && session.role === 'supervisor') { session.name = supName || SET.supervisor_name || 'المشرف'; saveSession(); }
+    const hn = document.querySelector('.hdr-name');
+    if (hn && session) hn.textContent = session.name;   /* الهيدر بيتحدّث على طول */
     await paintSup();
     toast('اتحفظ');
     return;

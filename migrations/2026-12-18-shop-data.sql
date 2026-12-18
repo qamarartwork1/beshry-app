@@ -3,7 +3,7 @@
 -- ينفّذ مرة واحدة في Supabase → SQL Editor. آمن لو اتنفّذ أكتر من مرة.
 --
 -- 1) عمود shop_email على settings + دالتين محدّثتين (state وsave_settings)
--- 2) تليفون المحل والإيميل
+-- 2) تليفون المحل والإيميل واسم المشرف
 -- 3) أول طيار: ahmed disko — من غير كود (الكود بيتحدد من لوحة المشرف)
 -- ============================================================
 
@@ -77,6 +77,7 @@ end $$;
 update settings
    set shop_phone = '01157927329',
        shop_email = 'qamarartwork@gmail.com',
+       supervisor_name = 'qamarartwork',
        updated_at = now()
  where id = 1;
 
