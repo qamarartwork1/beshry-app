@@ -177,9 +177,14 @@ function offerOf(p) {
   const of = (p && p.offer_price != null && p.offer_price !== '') ? Number(p.offer_price) : null;
   return (of != null && isFinite(of) && of > 0 && of < pr) ? of : null;
 }
-function priceHtml(p) {
+function priceHtml(p, compact) {
   const of = offerOf(p);
   if (of == null) return `<span class="price">${money(p.price)} <small>ج.م</small></span>`;
+  /* على الكارت المساحة ضيقة: السعر الجديد فوق، والسعر القديم والبادج تحته */
+  if (compact) {
+    return `<span class="pblock"><span class="price">${money(of)} <small>ج.م</small></span>` +
+           `<span class="poldrow"><span class="price-old">${money(p.price)}</span><span class="badge-offer">عرض</span></span></span>`;
+  }
   return `<span class="price">${money(of)} <small>ج.م</small></span>` +
          `<span class="price-old">${money(p.price)}</span><span class="badge-offer">عرض</span>`;
 }
@@ -443,7 +448,7 @@ function screenCust() {
           <div class="pname" data-prod="${esc(p.id)}">${esc(p.name)}</div>
           <div class="pmeta">${esc(p.unit)}</div>
           <div class="prow">
-            ${priceHtml(p)}
+            ${priceHtml(p, true)}
             ${n ? `<div class="step"><button data-dec="${p.id}">−</button><span>${qty(n.qty)}</span><button data-inc="${p.id}">+</button></div>`
                 : `<button class="add" data-inc="${p.id}" aria-label="أضف ${esc(p.name)}">+</button>`}
           </div>

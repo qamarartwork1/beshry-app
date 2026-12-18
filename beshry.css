@@ -438,3 +438,10 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 
 /* ---------- سعر العرض في لوحة المشرف ---------- */
 .pinput.offer{width:96px}
+
+/* الكارت: السعر الجديد فوق والسعر القديم والبادج تحته */
+.prow{align-items:flex-end}
+.pblock{display:flex;flex-direction:column;align-items:flex-end;gap:1px;min-width:0}
+.poldrow{display:flex;align-items:center;gap:5px}
+.pblock .price-old{margin-inline-start:0;font-size:12px}
+.pblock .badge-offer{margin-inline-start:0;font-size:10px;padding:3px 6px}
