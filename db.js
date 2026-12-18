@@ -192,6 +192,9 @@ const SB = {
     } catch (e) { console.warn('beshry: supabase products unavailable, using the local catalogue'); }
     return null;
   },
+  async handover(confirmWord) {
+    return await sbRpc('supervisor_handover', { p_token: sbToken(), p_confirm: String(confirmWord || '') });
+  },
   async track(code, tail) {
     return await sbRpc('order_track', { p_code: String(code || '').trim(), p_phone_tail: String(tail || '').replace(/\D/g, '').slice(-4) });
   },
@@ -325,6 +328,16 @@ const API = {
     return p;
   },
 
+  async handover(confirmWord) {
+    if (String(confirmWord || '').trim() !== 'تسليم') throw new Error('confirm-required');
+    const d = dbLoad();
+    d.orders = []; d.drivers = []; d.price_changes = [];
+    d.settings = Object.assign({}, d.settings, {
+      supervisor_code_hash: '', supervisor_recovery_hash: '', supervisor_name: '', supervisor_phone: ''
+    });
+    dbSave(); clearSession();
+    return { ok: true };
+  },
   async track(code, tail) {
     const c = String(code || '').trim().toUpperCase(), t = String(tail || '').replace(/\D/g, '').slice(-4);
     const o = dbLoad().orders.find(x => String(x.code).toUpperCase() === c && String(x.customer_phone || '').replace(/\D/g, '').slice(-4) === t);
@@ -485,7 +498,7 @@ function waLink(phone, text) { return 'https://wa.me/2' + String(phone).replace(
     'updateProduct','addProduct','drivers','allDrivers','setDriverActive','setDriverPhone',
     'setDriverTempCode','addDriver','driverByCode','driver','driverCodeHashes','setDriverCode',
     'supervisorByCode','supervisorHasCode','setSupervisorCode','setSupervisorRecovery',
-    'checkSupervisorRecovery','createOrder','orders','order','updateOrder','track'];
+    'checkSupervisorRecovery','createOrder','orders','order','updateOrder','track','handover'];
   NAMES.forEach(function (k) {
     var local = API[k], remote = SB[k];
     if (typeof local !== 'function' || typeof remote !== 'function') return;
