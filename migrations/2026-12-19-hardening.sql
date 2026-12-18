@@ -70,81 +70,112 @@ end $$;
 
 
 -- =====================================================================
--- [٢-ب] الكود الصح بيفتح دايمًا: التحقق الأول، وبعدين الحد
---   • الكود صح → بنمسح المحاولات الفاشلة وبنكمّل عادي (مفيش قفل على الصح)
---   • الكود غلط → بنسجل المحاولة، ولو تعدّى الحد بنبطّأ الرد ثانية ونص
---     ونرجّع 42900. التبطيء ده هو اللي بيمنع التخمين (١٠ آلاف احتمال
---     بتبقى ساعات مش دقايق) من غير ما يقفل الباب على صاحب المحل.
+-- [٢-ب] نموذج التهدئة (cooldown): مفيش قفل دائم ومفيش تأخير صناعي
+--   • أول حاجة: لو فيه cooldown شغال على المصدر أو على القاعدة → 42900
+--   • بعده: التحقق من الكود. صح → بيدخل على طول وبيمسح محاولات مصدره
+--   • غلط → يتسجل، ولو عدّى الحدود يبدأ cooldown ٦٠ ثانية
+--   • مفيش pg_sleep خالص
 -- =====================================================================
-create or replace function private._enforce(p_scope text)
+create table if not exists login_cooldown (
+  scope text not null,
+  key   text not null,          -- المصدر، أو '*' للقاعدة كلها
+  until timestamptz not null,
+  primary key (scope, key)
+);
+alter table login_cooldown enable row level security;
+revoke all on login_cooldown from anon, authenticated;
+
+/* لو فيه تهدئة شغالة على المصدر أو على القاعدة كلها */
+create or replace function private._cool_check(p_scope text, p_src text)
 returns void language plpgsql security definer set search_path = public, extensions as $$
-declare g int; v_cap int; v_win interval;
+declare u timestamptz;
 begin
-  if p_scope in ('supervisor', 'driver', 'code-set') then
-    v_cap := 15; v_win := interval '30 minutes';
-  else
-    v_cap := 300; v_win := interval '15 minutes';
-  end if;
-  select count(*) into g from login_attempts
-   where scope = p_scope and ok = false and at > now() - v_win;
-  if g >= v_cap then
-    /* تبطيء متزايد: كل ما المحاولات الفاشلة تزيد، الرد يتأخر أكتر.
-       مش قفل — الكود الصح بيعدّي من غير ما يوصل هنا أصلًا. */
-    perform pg_sleep(least(4.0, 0.75 + 0.15 * g));
+  select max(until) into u from login_cooldown
+   where scope = p_scope and key in (coalesce(p_src, 'unknown'), '*') and until > now();
+  if u is not null then
     raise exception 'too-many-attempts' using errcode = '42900';
   end if;
 end $$;
-revoke all on function private._enforce(text) from public, anon, authenticated;
+
+/* بعد محاولة غلط: لو عدّى الحدود، ابدأ تهدئة */
+create or replace function private._cool_after(p_scope text, p_src text,
+                                              p_max_src int, p_max_all int,
+                                              p_window interval, p_secs int)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+declare n int; g int;
+begin
+  select count(*) into n from login_attempts
+   where scope = p_scope and src = coalesce(p_src, 'unknown') and ok = false and at > now() - p_window;
+  if n >= p_max_src then
+    insert into login_cooldown (scope, key, until)
+    values (p_scope, coalesce(p_src, 'unknown'), now() + make_interval(secs => p_secs))
+    on conflict (scope, key) do update set until = greatest(login_cooldown.until, excluded.until);
+  end if;
+
+  select count(*) into g from login_attempts
+   where scope = p_scope and ok = false and at > now() - p_window;
+  if g >= p_max_all then
+    insert into login_cooldown (scope, key, until)
+    values (p_scope, '*', now() + make_interval(secs => p_secs))
+    on conflict (scope, key) do update set until = greatest(login_cooldown.until, excluded.until);
+  end if;
+end $$;
+
+revoke all on function private._cool_check(text, text) from public, anon, authenticated;
+revoke all on function private._cool_after(text, text, int, int, interval, int) from public, anon, authenticated;
 
 create or replace function supervisor_login(p_code text)
 returns json language plpgsql security definer set search_path = public, extensions as $$
-declare st settings;
+declare st settings; v_src text := private._src();
 begin
-  select * into st from settings where id = 1;
+  perform private._cool_check('supervisor', v_src);
 
-  /* الكود الأول: لو صح بيدخل على طول وبيفتح القفل */
+  select * into st from settings where id = 1;
   if st.supervisor_code is not null and st.supervisor_code = extensions.crypt(p_code, st.supervisor_code) then
-    perform private._attempt('supervisor', true, null);
+    delete from login_attempts where scope = 'supervisor' and src = v_src and ok = false;
     return json_build_object('token', private._new_session('supervisor', null),
                              'name', st.supervisor_name, 'shop_name', st.shop_name);
   end if;
 
   perform private._attempt('supervisor', false, null);
-  perform private._enforce('supervisor');
+  perform private._cool_after('supervisor', v_src, 5, 25, interval '15 minutes', 60);
   return json_build_object('error', 'wrong-code');
 end $$;
 
 create or replace function driver_login(p_code text)
 returns json language plpgsql security definer set search_path = public, extensions as $$
-declare d drivers;
+declare d drivers; v_src text := private._src();
 begin
+  perform private._cool_check('driver', v_src);
+
   select * into d from drivers
    where active and code_hash is not null and code_hash = extensions.crypt(p_code, code_hash) limit 1;
   if found then
-    perform private._attempt('driver', true, null);
+    delete from login_attempts where scope = 'driver' and src = v_src and ok = false;
     update drivers set last_login_at = now() where id = d.id;
     return json_build_object('token', private._new_session('driver', d.id),
                              'id', d.id, 'name', d.name, 'must_change', d.must_change);
   end if;
+
   perform private._attempt('driver', false, null);
-  perform private._enforce('driver');
+  perform private._cool_after('driver', v_src, 5, 25, interval '15 minutes', 60);
   return json_build_object('error', 'wrong-code');
 end $$;
 
 create or replace function supervisor_set_code(p_new text, p_recovery text, p_old text default null)
 returns json language plpgsql security definer set search_path = public, extensions as $$
-declare st settings; prob text;
+declare st settings; prob text; v_src text := private._src();
 begin
+  perform private._cool_check('code-set', v_src);
   select * into st from settings where id = 1;
 
-  /* لو فيه كود متعيّن: الكود القديم الصح بيفتح على طول */
   if st.supervisor_code is not null then
     if p_old is null or st.supervisor_code <> extensions.crypt(p_old, st.supervisor_code) then
       perform private._attempt('code-set', false, null);
-      perform private._enforce('code-set');
+      perform private._cool_after('code-set', v_src, 5, 25, interval '15 minutes', 60);
       return json_build_object('error', 'wrong-code');
     end if;
-    perform private._attempt('code-set', true, null);
+    delete from login_attempts where scope = 'code-set' and src = v_src and ok = false;
   end if;
 
   prob := private._code_problem(p_new);
@@ -164,17 +195,17 @@ end $$;
 
 create or replace function supervisor_reset_by_recovery(p_recovery text, p_new text, p_recovery_new text)
 returns json language plpgsql security definer set search_path = public, extensions as $$
-declare st settings; prob text;
+declare st settings; prob text; v_src text := private._src();
 begin
+  perform private._cool_check('code-set', v_src);
   select * into st from settings where id = 1;
 
-  /* كود الاسترجاع الصح بيفتح على طول */
   if st.supervisor_recovery is null or st.supervisor_recovery <> extensions.crypt(upper(p_recovery), st.supervisor_recovery) then
     perform private._attempt('code-set', false, null);
-    perform private._enforce('code-set');
+    perform private._cool_after('code-set', v_src, 5, 25, interval '15 minutes', 60);
     return json_build_object('error', 'wrong-recovery');
   end if;
-  perform private._attempt('code-set', true, null);
+  delete from login_attempts where scope = 'code-set' and src = v_src and ok = false;
 
   prob := private._code_problem(p_new);
   if prob is not null then
@@ -198,6 +229,7 @@ grant execute on function supervisor_login(text) to anon, authenticated;
 grant execute on function driver_login(text) to anon, authenticated;
 grant execute on function supervisor_set_code(text, text, text) to anon, authenticated;
 grant execute on function supervisor_reset_by_recovery(text, text, text) to anon, authenticated;
+
 
 
 -- =====================================================================
@@ -319,22 +351,9 @@ end $$;
 -- =====================================================================
 create or replace function order_track(p_code text, p_phone_tail text)
 returns json language plpgsql security definer set search_path = public, extensions as $$
-declare o orders; items json; v_code text := upper(trim(coalesce(p_code, '')));
+declare o orders; items json; v_code text := upper(trim(coalesce(p_code, ''))); v_src text := private._src();
 begin
-  perform private._throttle('track', coalesce(p_code, '') || ':' || right(coalesce(p_phone_tail, ''), 4));
-
-  if (select count(*) from login_attempts
-       where scope = 'track' and ok = false and src = private._src()
-         and at > now() - interval '1 minute') >= 10 then
-    raise exception 'too-many-attempts' using errcode = '42900';
-  end if;
-
-  if (select count(*) from login_attempts
-       where scope = 'track' and ok = false
-         and at > now() - interval '15 minutes'
-         and split_part(key, ':', 1) = coalesce(p_code, '')) >= 20 then
-    raise exception 'too-many-attempts' using errcode = '42900';
-  end if;
+  perform private._cool_check('track', v_src);
 
   select * into o from orders
    where code = v_code
@@ -342,6 +361,7 @@ begin
        = right(regexp_replace(coalesce(p_phone_tail, ''), '\D', '', 'g'), 4);
   if not found then
     perform private._attempt('track', false, coalesce(p_code, '') || ':' || right(coalesce(p_phone_tail, ''), 4));
+    perform private._cool_after('track', v_src, 10, 60, interval '15 minutes', 30);
     return null;
   end if;
   perform private._attempt('track', true, coalesce(p_code, '') || ':' || right(coalesce(p_phone_tail, ''), 4));
@@ -403,6 +423,7 @@ create or replace function private._cleanup_attempts()
 returns void language sql security definer set search_path = public, extensions as $$
   delete from login_attempts where at < now() - interval '7 days';
 $$;
+
 revoke all on function private._cleanup_attempts() from public, anon, authenticated;
 
 select private._cleanup_attempts();

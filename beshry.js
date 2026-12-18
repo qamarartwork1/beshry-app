@@ -1097,7 +1097,7 @@ function orderError(e) {
   };
   if (m.indexOf('product-unknown') === 0) return 'صنف مش متاح دلوقتي — حدّث السلة وجرّب تاني';
   if (map[m]) return map[m];
-  if (/too-many/i.test(m)) return 'محاولات كتير — استنى شوية وجرب تاني';
+  if (/too-many/i.test(m)) return 'محاولات كتير — استنى دقيقة وجرب تاني';
   return 'حصلت مشكلة والطلب مااتحفظش. جرّب تاني.';
 }
 
@@ -1284,7 +1284,7 @@ document.addEventListener('click', async e => {
     try { res = await API.setSupervisorCode(c1, rec); }
     catch (e) {
       $('#loginErr').textContent = /too-many/i.test(String(e && e.message))
-        ? 'محاولات كتير — استنى 15 دقيقة وجرب تاني'
+        ? 'محاولات كتير — استنى دقيقة وجرب تاني'
         : 'حصلت مشكلة في الاتصال، جرب تاني';
       return;
     }
@@ -1460,7 +1460,7 @@ async function submitPin() {
     pin = '';
     $$('.pin .dot').forEach(d => d.classList.remove('on'));
     if (err) err.textContent = (e && e.message === 'too-many-attempts')
-      ? 'محاولات كتير — استنى 15 دقيقة وجرب تاني'
+      ? 'محاولات كتير — استنى دقيقة وجرب تاني'
       : 'حصلت مشكلة في الاتصال، جرب تاني';
   }
 }
