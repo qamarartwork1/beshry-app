@@ -769,6 +769,7 @@ async function render() {
 async function paintSup() {
   const body = $('#supBody');
   if (!body) return;
+  if (window.__LOCAL) { body.innerHTML = '<div class="empty">مفيش اتصال بالقاعدة</div>'; return; }
   if (ui.supTab === 'orders') {
     const all = await API.orders({});
     const drivers = await API.drivers();
@@ -906,6 +907,7 @@ async function paintSup() {
 async function paintDrv() {
   const body = $('#drvBody');
   if (!body || !session) return;
+  if (window.__LOCAL) { body.innerHTML = '<div class="empty">مفيش اتصال بالقاعدة</div>'; return; }
   const mine = await API.orders({ driver_id: session.id });
   const active = mine.filter(o => o.status === 'assigned' || o.status === 'onway');
   const done = mine.filter(o => o.status === 'done');
@@ -1538,31 +1540,25 @@ async function reportHTML() {
 /* ============================================================
    التشغيل
    ============================================================ */
-/* تنظيف مرة واحدة: النسخ القديمة كانت بتحفظ قاعدة محلية كاملة على الجهاز
-   تحت المفتاح beshry_app_v4 (وفيها كانت بتتزرع بيانات). في وضع القاعدة
-   مفيش أي حاجة في التطبيق بتقرا المفتاح ده، فبنمسحه مرة واحدة — بس لو
-   مفيهوش طلبات، عشان منضيّعش طلبات حقيقية اتعملت قبل ما القاعدة تتظبط.
-   سلة العميل (beshry_cart) وآخر طلب وطلباتي مش بتتمس. */
+/* تنظيف مرة واحدة: النسخ القديمة كانت بتحفظ قاعدة محلية كاملة على الجهاز تحت
+   المفتاح beshry_app_v4 (وفيها كانت بتتزرع طيارين). التطبيق ممنوع يرسم أي
+   حاجة من الجهاز، فالمفتاح ده بيتمسح بالكامل مرة واحدة وخلاص.
+   اللي مش بيتلمس: beshry_device_id، جلسة المشرف (beshry_sb_session/beshry_session)،
+   سلة العميل (beshry_cart)، آخر عميل، وطلباتي. */
 function cleanupLocalLeftovers() {
   try {
-    if (localStorage.getItem('beshry_local_clean_v1')) return;
-    const raw = localStorage.getItem('beshry_app_v4');
-    if (raw) {
-      let o = null;
-      try { o = JSON.parse(raw); } catch (e) { o = null; }
-      const orders = (o && Array.isArray(o.orders)) ? o.orders.length : 0;
-      if (!orders) localStorage.removeItem('beshry_app_v4');
-    }
-    localStorage.setItem('beshry_local_clean_v1', '1');
+    if (localStorage.getItem('beshry_schema_v') === '2') return;
+    try { localStorage.removeItem('beshry_app_v4'); } catch (e) {}
+    localStorage.setItem('beshry_schema_v', '2');
   } catch (e) {}
 }
 
 async function boot() {
+  cleanupLocalLeftovers();
   try {
     window.__MODE = await API.probe();
     window.__LOCAL = (window.__MODE === 'local');
   } catch (e) { window.__LOCAL = true; }
-  if (!window.__LOCAL) cleanupLocalLeftovers();
   try {
     SET = await API.settings();
   } catch (e) {
