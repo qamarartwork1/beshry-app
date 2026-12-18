@@ -459,9 +459,3 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .custfoot .cf .lock{display:inline-flex}
 .custfoot .cf svg{width:15px;height:15px}
 .wrap{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
-
-/* ---------- تسليم المحل ---------- */
-.card.danger{border-color:#E9B7B3;background:#FFF8F7}
-.btn.danger{background:var(--bm-danger);color:#fff;border-color:var(--bm-danger)}
-.btn.danger[disabled]{opacity:.45}
-.btn.danger:active{background:#8F1E18}

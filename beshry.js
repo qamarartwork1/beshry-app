@@ -23,7 +23,6 @@ let prodId = null;        // الصنف المفتوح في شاشة التفا�
 let reviewOpen = false;   // خطوة مراجعة الطلب قبل الإرسال
 let draft = null;         // بيانات الفورم بين المراجعة والإرسال
 let trackOrder = null;    // الطلب المعروض في شاشة التتبع
-let handoverOpen = false; // تأكيد تسليم المحل
 let preview = false;      // معاينة الطيار من لوحة المشرف — قراءة بس   // آخر بيانات كتبها العميل في الفورم، عشان الفورم يفتكرها — مش حساب ولا تسجيل دخول
 
 
@@ -736,8 +735,6 @@ async function paintSup() {
   }
   if (ui.supTab === 'reports') { body.innerHTML = await reportHTML(); return; }
   const prods = await API.allProducts();
-  const hoOrders = (await API.orders({})).length;
-  const hoDrivers = (await API.drivers()).length;
   body.innerHTML = `
     <div class="card" style="margin-top:12px">
       <label class="switch">
@@ -755,7 +752,7 @@ async function paintSup() {
 
     <div class="card" style="margin-top:12px">
       <h3 class="h3">حساب المشرف</h3>
-      <div class="lrow"><span>الاسم</span><b>${esc(SET.supervisor_name || 'جميل')}</b></div>
+      <div class="lrow"><span>الاسم</span><b>${esc(SET.supervisor_name || (session && session.name) || 'المشرف')}</b></div>
       <div class="lrow"><span>التليفون</span><b>${esc(SET.supervisor_phone || SET.shop_phone || '')}</b></div>
       <p class="tiny" style="margin:8px 0 0">حساب واحد ثابت — الدخول بكود 4 أرقام، وهو الوحيد اللي يقدر يغيّره.</p>
     </div>
@@ -765,6 +762,7 @@ async function paintSup() {
       <div class="grid2" style="margin-top:12px">
         <div class="field"><label>اسم المحل</label><input id="setShop" value="${esc(SET.shop_name || '')}"></div>
         <div class="field"><label>تليفون المحل</label><input id="setPhone" inputmode="tel" value="${esc(SET.shop_phone || '')}"></div>
+        <div class="field"><label>اسم المشرف</label><input id="setSupName" value="${esc(SET.supervisor_name || '')}" placeholder="الاسم اللي يظهر في اللوحة"></div>
       </div>
       <div class="lrow" style="margin-top:10px"><span>كود الدخول</span><b>${SET.supervisor_code_hash ? 'محدد' : 'لسه ما اتحددش'}</b></div>
       <button class="btn" id="codeChange" style="margin-top:10px">تغيير كودي</button>
@@ -793,19 +791,6 @@ async function paintSup() {
         </div>`).join('')}
       </div>
       <p class="tiny">عدّل السعر واكتب حفظ — العميل هيشوف السعر الجديد على طول. أي تعديل بيتسجل تحت باسم الصنف والسعر القديم والجديد والوقت.</p>
-    </div>
-
-    <div class="card danger" style="margin-top:12px">
-      <h3 class="h3">تسليم المحل</h3>
-      ${handoverOpen ? `
-        <p class="tiny" style="margin:8px 0 10px">هيتم مسح: كل الطلبات (${hoOrders})، كل الطيارين (${hoDrivers})، تعديلات الأسعار، كودك وكود الاسترجاع، وكل الجلسات. الأصناف (${prods.length}) هتفضل زي ما هي. مفيش رجوع بعد التنفيذ.</p>
-        <div class="field"><label>اكتب كلمة «تسليم» عشان تأكد</label><input id="hoWord" placeholder="تسليم" autocomplete="off"></div>
-        <button class="btn danger wide" id="handoverDo" disabled style="margin-top:12px">امسح كل حاجة وسلّم المحل</button>
-        <button class="btn wide" id="handoverCancel" style="margin-top:10px">إلغاء</button>
-      ` : `
-        <p class="tiny" style="margin:8px 0 10px">بعد ما تخلص التجربة، ده بيمسح كل بيانات التجربة ويرجّع التطبيق لشاشة أول تشغيل عشان صاحب المحل يحدد كوده. الأصناف بتفضل.</p>
-        <button class="btn danger wide" id="handoverStart">تسليم المحل</button>
-      `}
     </div>
 
     <div class="card" style="margin-top:12px">
@@ -1032,27 +1017,6 @@ document.addEventListener('click', async e => {
     await paintDrv();
     return;
   }
-  if (t.id === 'handoverStart') { handoverOpen = true; await paintSup(); return; }
-  if (t.id === 'handoverCancel') { handoverOpen = false; await paintSup(); return; }
-  if (t.id === 'handoverDo') {
-    const word = ($('#hoWord') || {}).value || '';
-    if (word.trim() !== 'تسليم') { toast('اكتب كلمة «تسليم» بالحرف'); return; }
-    const btn = $('#handoverDo');
-    if (btn) { btn.disabled = true; btn.textContent = 'بيتمسح…'; }
-    try {
-      await API.handover(word.trim());
-    } catch (e) {
-      toast('التسليم مافيش: ' + ((e && e.message) || 'خطأ'));
-      if (btn) { btn.disabled = false; btn.textContent = 'امسح كل حاجة وسلّم المحل'; }
-      return;
-    }
-    handoverOpen = false;
-    clearSession(); preview = false; ui.supTab = 'orders'; ui.filter = 'all';
-    try { SET = await API.settings(); } catch (e) {}
-    go('cust');
-    toast('اتسلّم — التطبيق رجع لأول تشغيل');
-    return;
-  }
   if (t.id === 'placeOrder') { const d = collectDraft(); if (d) { draft = d; reviewOpen = true; paintCartSheet(); } return; }
   if (t.id === 'confirmOrder') { placeOrder(); return; }
   if (t.id === 'editOrder') { reviewOpen = false; paintCartSheet(); return; }
@@ -1211,10 +1175,13 @@ document.addEventListener('click', async e => {
     return;
   }
   if (t.id === 'shopSave') {
+    const supName = ($('#setSupName').value || '').trim();
     SET = await API.saveSettings({
       shop_name: ($('#setShop').value || '').trim() || SET.shop_name,
-      shop_phone: ($('#setPhone').value || '').replace(/\D/g, '')
+      shop_phone: ($('#setPhone').value || '').replace(/\D/g, ''),
+      supervisor_name: supName
     });
+    if (session && session.role === 'supervisor') { session.name = supName || SET.supervisor_name || 'المشرف'; saveSession(); }
     await paintSup();
     toast('اتحفظ');
     return;
@@ -1225,14 +1192,6 @@ document.addEventListener('click', async e => {
     await paintSup();
     toast('اتحفظ');
     return;
-  }
-});
-
-document.addEventListener('input', e => {
-  const t = e.target;
-  if (t && t.id === 'hoWord') {
-    const btn = document.getElementById('handoverDo');
-    if (btn) btn.disabled = t.value.trim() !== 'تسليم';
   }
 });
 

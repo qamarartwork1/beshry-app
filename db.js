@@ -22,7 +22,7 @@ const SEED_DRIVERS = [
 const SEED_SETTINGS = {
   shop_name: 'بشري ماركت',
   shop_phone: '01501512001',
-  supervisor_name: 'جميل',
+  supervisor_name: '',
   supervisor_phone: '01501512001',
   supervisor_code_hash: '',
   supervisor_recovery_hash: '',
@@ -163,6 +163,7 @@ const SB = {
   async saveSettings(patch) { const p = {};
     if ('shop_name' in patch) p.shop_name = patch.shop_name;
     if ('shop_phone' in patch) p.shop_phone = patch.shop_phone;
+    if ('supervisor_name' in patch) p.supervisor_name = patch.supervisor_name;
     if ('free_delivery' in patch) p.free_delivery = patch.free_delivery === 'on';
     if ('free_delivery_until' in patch) p.free_delivery_until = patch.free_delivery_until || null;
     if ('free_delivery_note' in patch) p.free_delivery_note = patch.free_delivery_note;
