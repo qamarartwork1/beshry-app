@@ -12,6 +12,10 @@
 @font-face{font-family:'Readex Pro';font-style:normal;font-weight:200 700;font-display:swap;
   src:url('fonts/readex-lat.woff2') format('woff2');
   unicode-range:U+0020-007E,U+00A0,U+00AB,U+00BB,U+00D7,U+2010-2015,U+2018-201D,U+2022,U+2026,U+20AC,U+2212,U+FEFF;}
+/* Reem Kufi Bold — للوردمارك بس، مضغوط على الحروف العربية والأرقام (9.2 كيلو) */
+@font-face{font-family:'Beshry Mark';font-style:normal;font-weight:700;font-display:swap;
+  src:url('fonts/mark-ar.woff2') format('woff2');
+  unicode-range:U+0020-003A,U+060C,U+061B,U+061F,U+0621-063A,U+0640-064A,U+0651-0652,U+0660-0669,U+0670,U+06F0-06F9,U+200C-200F;}
 @font-face{font-family:'Readex Fallback';src:local('Arial'),local('Roboto'),local('Helvetica Neue');size-adjust:100%;ascent-override:100%;descent-override:26%;line-gap-override:0%}
 
 :root{
@@ -61,14 +65,14 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
   margin-inline:calc(-1 * var(--bm-gutter))}
 .hdr-rule{height:1.5px;border-radius:2px;
   background:linear-gradient(90deg,rgba(217,165,20,0),rgba(217,165,20,.75) 14%,rgba(217,165,20,.75) 86%,rgba(217,165,20,0))}
-.hdr{background:none;color:var(--bm-cream);position:relative;padding:16px 0 34px}
+.hdr{background:none;color:var(--bm-cream);position:relative;padding:18px 0 34px}
 .hdr::after{content:none}
-.hdr-lock{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px}
+.hdr-lock{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px}
 .hdr-logo{height:52px;width:auto;max-width:150px;object-fit:contain;flex:0 0 auto}
-.hdr-txt{display:flex;flex-direction:column;align-items:stretch;line-height:1.2;min-width:0;text-align:right}
+.hdr-txt{display:flex;flex-direction:column;align-items:stretch;line-height:1.4;min-width:0;text-align:right;gap:2px}
 .hdr-name{font-family:var(--bm-font-display);font-weight:800;font-size:26px;line-height:1.15;letter-spacing:-.2px;color:var(--bm-cream)}
-.hdr-slogan{font-size:13.5px;font-weight:400;color:var(--bm-gray);margin-top:3px}
-.hdr-out{margin-inline-start:auto;color:var(--bm-gold-bright);font-weight:700;font-size:14px;padding:10px 8px;
+.hdr-slogan{font-size:13.5px;line-height:1.5;font-weight:400;color:var(--bm-gray);margin-top:2px}
+.hdr-out{color:var(--bm-gold-bright);font-weight:700;font-size:14px;padding:10px 12px;min-height:44px;
   background:none;border:0;font-family:inherit}
 .hdr.sm{padding:10px 0 34px}
 .hdr.sm .hdr-logo{width:42px;height:42px}
@@ -549,10 +553,11 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 
 /* الوردمارك في الهيدر — مسارات، مش نص */
 .hdr-wm{display:block;min-width:0}
-.hdr-wm svg{height:30px;width:auto;display:block;color:var(--bm-cream)}
-.hdr.sm .hdr-wm svg{height:18px}
-.hdr.center .hdr-wm svg{height:30px}
-@media (max-width:360px){ .hdr-wm svg{height:26px} }
+.wm{font-family:'Beshry Mark',var(--bm-font-display);font-weight:700;color:inherit;
+  display:block;font-size:27px;line-height:1.4;letter-spacing:0;white-space:nowrap}
+.hdr.sm .hdr-wm .wm{font-size:19px}
+.hdr.center .hdr-wm .wm{font-size:28px}
+@media (max-width:360px){ .wm{font-size:24px} .hdr.center .hdr-wm .wm{font-size:26px} }
 
 /* التابات: مفيش قص ولا تمرير أفقي عند ٣٦٠ */
 .tabs{overflow:hidden}
@@ -585,7 +590,7 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .btn.primary:focus-visible,.btn:focus-visible{outline:2px solid var(--bm-navy);outline-offset:2px}
 
 /* السبلاش: نفس الوردمارك اللي في الهيدر */
-.splash-wordmark{height:34px;width:auto;display:block}
+.splash-wordmark{font-family:'Beshry Mark',var(--bm-font-display);font-weight:700;font-size:34px;line-height:1.4;color:var(--bm-gold-bright)}
 .splash-logo{height:88px;width:auto}
 @media (max-width:360px){ .splash-wordmark{height:30px} .splash-logo{height:76px} }
 
@@ -606,3 +611,6 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
   animation:sk-shine 1.3s ease-in-out infinite}
 @keyframes sk-shine{0%{background-position:100% 50%}100%{background-position:0 50%}}
 @media (prefers-reduced-motion:reduce){.sk-search,.sk-chip,.sk-img,.sk-line,.sk-price,.sk-btn{animation:none}}
+
+/* سكيليتون الهيدر: خط أفتح بكتير على الكحلي (مش شريط كريمي) */
+.hdr-txt .sk-line{background:linear-gradient(90deg,rgba(248,247,242,.10) 25%,rgba(248,247,242,.18) 37%,rgba(248,247,242,.10) 63%);background-size:400% 100%}
