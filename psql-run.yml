@@ -1,0 +1,61 @@
+name: Run SQL on Supabase (temporary)
+
+# خطة بديلة فقط — مش متشغّلة.
+# الغرض: تنفيذ schema.sql / schema-2.sql / seed-products.sql على قاعدة البيانات
+# من غير أي متصفح، لو لوحة Supabase أو المتصفح السحابي واقعين.
+#
+# الأمان:
+# - الباسورد/رابط الاتصال بيجي من secret في الريبو، مش من ملف ولا من input.
+# - الملف اللي بيتنفذ لازم يكون واحد من التلاتة المسموحين، مش أي مسار.
+# - ON_ERROR_STOP=1: أي خطأ بيوقف التنفيذ فورًا وبيرجّع فشل واضح.
+# - مفيش أي كتابة لأسرار في الـlog.
+#
+# طريقة التشغيل (لما تقرر):
+#   1) ضيف secret اسمه SUPABASE_DB_URL فيه رابط الاتصال الكامل من
+#      Supabase → Project Settings → Database → Connection string (URI).
+#      مهم: استخدم الـpooler (port 6543) أو الاتصال المباشر (5432) حسب اللي متاح.
+#   2) Actions → Run SQL on Supabase → Run workflow → اكتب اسم الملف.
+#   3) بعد ما تخلص، امسح الـsecret والـworkflow ده.
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: 'schema.sql | schema-2.sql | seed-products.sql'
+        required: true
+        default: 'seed-products.sql'
+
+permissions: {}
+
+jobs:
+  run-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the file name is allowed
+        run: |
+          case "${{ inputs.file }}" in
+            schema.sql|schema-2.sql|seed-products.sql) echo "allowed: ${{ inputs.file }}" ;;
+            *) echo "not allowed"; exit 1 ;;
+          esac
+
+      - name: Check the secret exists
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "${DB_URL:-}" ]; then
+            echo "SUPABASE_DB_URL secret is missing."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Run the file
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          FILE: ${{ inputs.file }}
+        run: |
+          set -euo pipefail
+          echo "running $FILE"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 --single-transaction -f "$FILE"
+          echo "done"

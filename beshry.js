@@ -17,7 +17,8 @@ let pendingDriver = null;
 let waBlocked = false;
 let ui = { cat: 'الكل', q: '', filter: 'all', supTab: 'orders' };
 let lastOrderId = null;
-let LAST = {};   // آخر بيانات كتبها العميل في الفورم، عشان الفورم يفتكرها — مش حساب ولا تسجيل دخول
+let LAST = {};
+let preview = false;      // معاينة الطيار من لوحة المشرف — قراءة بس   // آخر بيانات كتبها العميل في الفورم، عشان الفورم يفتكرها — مش حساب ولا تسجيل دخول
 
 
 const ICO = {
@@ -93,7 +94,7 @@ function lastOrder() {
 function saveLastOrder(items) {
   try { localStorage.setItem('beshry_last_order', JSON.stringify({ items: items, at: new Date().toISOString() })); } catch (e) {}
 }
-function againCard(prods) {
+function againChip(prods) {
   const lo = lastOrder();
   if (!lo || !lo.items || !lo.items.length) return '';
   const live = lo.items.filter(i => prods.some(p => p.id === i.pid));
@@ -101,10 +102,7 @@ function againCard(prods) {
   let tot = 0, n = 0;
   live.forEach(i => { const p = prods.find(x => x.id === i.pid); tot += p.price * i.qty; n += i.qty; });
   tot = Math.round(tot * 100) / 100;
-  return `<div class="again">
-    <div class="ag-t"><b><span class="ag-ico">${ICO.repeat}</span>اطلب تاني</b><span>${qty(n)} صنف — ${money(tot)} ج.م</span></div>
-    <button class="btn primary sm" data-again="1">حطهم في السلة</button>
-  </div>`;
+  return `<button class="qchip act" data-again="1"><span class="q-ico">${ICO.repeat}</span><span class="q-tx"><b>اطلب تاني</b><i>${qty(n)} صنف — ${money(tot)} ج.م</i></span></button>`;
 }
 function reorderAgain() {
   const prods = window.__PRODS || [];
@@ -169,6 +167,7 @@ function cartCount() { return cart.reduce((a, i) => a + i.qty, 0); }
 function cartTotal() { return Math.round(cart.reduce((a, i) => a + i.price * i.qty, 0) * 100) / 100; }
 
 function go(r) {
+  if (r !== 'drv') preview = false;
   if (r !== route) seenOrders = null;
   route = r; render(); window.scrollTo(0, 0);
   if (r === 'sup' || r === 'drv') startPolling(); else stopPolling();
@@ -223,11 +222,11 @@ function toast(msg, kind) {
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 3600);
 }
 
-function freeBanner() {
+function freeChip() {
   if (SET.free_delivery !== 'on') return '';
   const until = SET.free_delivery_until ? new Date(SET.free_delivery_until + 'T23:59:59') : null;
   const d = until ? until.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' }) : '';
-  return `<div class="free-banner"><span class="fb-ico">${ICO.truck}</span><div><b>${esc(SET.free_delivery_note || 'التوصيل مجاني')}</b>${d ? '<span>لحد ' + d + '</span>' : ''}</div></div>`;
+  return `<div class="qchip"><span class="q-ico">${ICO.truck}</span><span class="q-tx"><b>${esc(SET.free_delivery_note || 'التوصيل مجاني')}</b>${d ? '<i>لحد ' + d + '</i>' : ''}</span></div>`;
 }
 
 function genRecovery() {
@@ -338,12 +337,20 @@ function screenCust() {
   });
   return `
   <div class="wrap">
-    <div class="brand sm">
-      <img class="logo-img" src="logo.webp" alt="بشري ماركت">
-      <div class="brand-txt"><b>${esc(SET.shop_name)}</b><span>${prods.length} صنف في ${cats.length - 1} قسم</span></div>
+    <div class="hdrbar">
+      <header class="hdr">
+        <div class="hdr-lock">
+          <img class="hdr-logo" src="logo-eagle.webp" alt="بشري ماركت">
+          <div class="hdr-txt">
+            <b class="hdr-name">${esc(SET.shop_name)}</b>
+            <span class="hdr-slogan">${esc(SET.slogan || 'كل اللي ناقصك، على بابك')}</span>
+          </div>
+        </div>
+      </header>
+      <div class="hdr-rule"></div>
     </div>
-    ${againCard(prods)}
-    ${freeBanner()}
+    ${localNote()}
+    <div class="quick">${againChip(prods)}${freeChip()}</div>
     <div class="search"><span class="sico">${ICO.search}</span><input id="q" placeholder="بتدور على إيه؟ لبن، أرز، شيبسي…" value="${esc(ui.q)}"></div>
     <div class="tiles">
       ${cats.map(c => `<button class="tile ${c === ui.cat ? 'on' : ''}" data-cat="${esc(c)}">
@@ -427,7 +434,7 @@ function screenTrack(order) {
     </div>
     <div class="card" style="margin-top:12px"><div class="lrow2"><b>رقم طلبك</b><span class="code">${esc(order.code)}</span></div>
       <p class="tiny" style="margin:8px 0 0">احتفظ بالرقم ده — المحل بيعرفه بيه. مش محتاج تسجل دخول ولا تعمل حساب.</p></div>
-    ${waBlocked ? '<div class="card" style="margin-top:12px;border-color:#e0b341"><b>واتساب مفتحش لوحده</b><p class="tiny" style="margin:6px 0 0">المتصفح منع الفتح التلقائي. اضغط الزرار الأسود تحت عشان تبعت الطلب للمحل.</p></div>' : ''}
+    ${waBlocked ? '<div class="card" style="margin-top:12px;border-color:var(--bm-gold)"><b>واتساب مفتحش لوحده</b><p class="tiny" style="margin:6px 0 0">المتصفح منع الفتح التلقائي. اضغط الزرار الأسود تحت عشان تبعت الطلب للمحل.</p></div>' : ''}
     <a class="btn primary wide" style="margin-top:12px;display:block;text-align:center;text-decoration:none" href="${waLink(order, order.items)}" target="_blank" rel="noopener">ابعت الطلب على واتساب المحل</a>
     <button class="btn wide" style="margin-top:10px" data-go="cust">اطلب تاني</button>
   </div>`;
@@ -436,11 +443,21 @@ function screenTrack(order) {
 function screenSup() {
   return `
   <div class="wrap">
-    <div class="brand sm">
-      <img class="logo-img" src="logo.webp" alt="بشري ماركت">
-      <div class="brand-txt"><b>${esc((session && session.name) || 'لوحة المشرف')}</b><span>لوحة المشرف — ${esc(SET.shop_name)}</span></div>
-      <button class="link" data-logout="1">خروج</button>
+    <div class="hdrbar">
+      <header class="hdr sm">
+        <div class="hdr-lock">
+          <img class="hdr-logo" src="logo-eagle.webp" alt="بشري ماركت">
+          <div class="hdr-txt">
+            <b class="hdr-name">${esc((session && session.name) || 'لوحة المشرف')}</b>
+            <span class="hdr-slogan">لوحة المشرف — ${esc(SET.shop_name)}</span>
+          </div>
+          <button class="hdr-out" data-preview="1">معاينة كطيار</button>
+          <button class="hdr-out" data-logout="1">خروج</button>
+        </div>
+      </header>
+      <div class="hdr-rule"></div>
     </div>
+    ${localNote()}
     <div class="tabs">
       <button class="tab ${ui.supTab === 'orders' ? 'on' : ''}" data-tab="orders"><span class="t-ico">${ICO.receipt}</span>الطلبات</button>
       <button class="tab ${ui.supTab === 'drivers' ? 'on' : ''}" data-tab="drivers"><span class="t-ico">${ICO.bike}</span>الطيارين</button>
@@ -454,13 +471,27 @@ function screenSup() {
 function screenDrv() {
   return `
   <div class="wrap">
-    <div class="brand sm">
-      <img class="logo-img" src="logo.webp" alt="بشري ماركت">
-      <div class="brand-txt"><b>${esc(session ? session.name : '')}</b><span>طلباتك النهاردة</span></div>
-      <button class="link" data-logout="1">خروج</button>
+    ${preview ? '<div class="prevbar"><span>معاينة — إنت مش طيار</span><button class="prev-exit" data-exitprev="1">رجوع للمشرف</button></div>' : ''}
+    <div class="hdrbar">
+      <header class="hdr sm">
+        <div class="hdr-lock">
+          <img class="hdr-logo" src="logo-eagle.webp" alt="بشري ماركت">
+          <div class="hdr-txt">
+            <b class="hdr-name">${esc(session ? session.name : '')}</b>
+            <span class="hdr-slogan">طلباتك النهاردة</span>
+          </div>
+          <button class="hdr-out" data-logout="1">خروج</button>
+        </div>
+      </header>
+      <div class="hdr-rule"></div>
     </div>
+    ${localNote()}
     <div id="drvBody"><div class="empty">بيحمّل…</div></div>
   </div>`;
+}
+
+function localNote() {
+  return window.__LOCAL ? '<div class="local-note">نسخة معاينة محلية — البيانات على الجهاز ده بس</div>' : '';
 }
 
 /* ============================================================
@@ -551,6 +582,7 @@ async function paintSup() {
         <div class="field"><label>مجاني لحد تاريخ</label><input type="date" id="freeUntil" value="${esc(SET.free_delivery_until || '')}"></div>
         <div class="field"><label>الجملة اللي تظهر للعميل</label><input id="freeNote" value="${esc(SET.free_delivery_note || '')}"></div>
       </div>
+      <div class="field" style="margin-top:12px"><label>الشعار اللي تحت الاسم</label><input id="shopSlogan" value="${esc(SET.slogan || '')}" placeholder="كل اللي ناقصك، على بابك"></div>
       <button class="btn primary" id="freeSave" style="margin-top:12px">حفظ</button>
     </div>
 
@@ -604,7 +636,7 @@ async function paintSup() {
 async function paintDrv() {
   const body = $('#drvBody');
   if (!body || !session) return;
-  const mine = await API.orders({ driver_id: session.id });
+  const mine = preview ? await API.orders({}) : await API.orders({ driver_id: session.id });
   const active = mine.filter(o => o.status === 'assigned' || o.status === 'onway');
   const done = mine.filter(o => o.status === 'done');
   body.innerHTML = `
@@ -622,8 +654,10 @@ async function paintDrv() {
           <a class="btn sm ghost" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.address)}" target="_blank" rel="noopener">الخريطة</a>
           <a class="btn sm ghost" href="tel:${esc(o.customer_phone)}">اتصل</a>
           <a class="btn sm ghost" href="${waChat(o.customer_phone, 'أهلاً، أنا طيار بشري ماركت ومعايا طلبك ' + o.code)}" target="_blank" rel="noopener">واتساب</a>
-          ${o.status === 'assigned' ? `<button class="btn sm primary" data-drv="onway" data-id="${o.id}">استلمت من المحل</button>`
-            : `<button class="btn sm primary" data-drv="done" data-id="${o.id}">سلّمت</button>`}
+          ${preview
+            ? `<button class="btn sm primary" disabled>${o.status === 'assigned' ? 'استلمت من المحل' : 'سلّمت'}</button>`
+            : (o.status === 'assigned' ? `<button class="btn sm primary" data-drv="onway" data-id="${o.id}">استلمت من المحل</button>`
+            : `<button class="btn sm primary" data-drv="done" data-id="${o.id}">سلّمت</button>`)}
         </div>
       </div>`;
     }).join('') : '<div class="empty">مفيش طلبات عليك دلوقتي — أول ما المشرف يسندلك طلب هيظهر هنا</div>'}
@@ -749,7 +783,9 @@ document.addEventListener('click', async e => {
     go(goEl.dataset.go);
     return;
   }
-  if (t.closest('[data-logout]')) { clearSession(); ui.supTab = 'orders'; ui.filter = 'all'; go('cust'); return; }
+  if (t.closest('[data-logout]')) { preview = false; clearSession(); ui.supTab = 'orders'; ui.filter = 'all'; go('cust'); return; }
+  if (t.closest('[data-preview]')) { preview = true; route = 'drv'; render(); window.scrollTo(0, 0); startPolling(); return; }
+  if (t.closest('[data-exitprev]')) { preview = false; route = 'sup'; render(); window.scrollTo(0, 0); return; }
   if (t.closest('[data-cart]')) { openCart(); return; }
   if (t.closest('[data-again]')) { reorderAgain(); return; }
   const asg = t.closest('[data-assign2]');
@@ -772,6 +808,7 @@ document.addEventListener('click', async e => {
   const key = t.closest('[data-key]');
   if (key) { pressKey(key.dataset.key); return; }
   const drvBtn = t.closest('[data-drv]');
+  if (drvBtn && preview) { toast('دي معاينة — مفيش أي تغيير على بيانات حقيقية'); return; }
   if (drvBtn) {
     const patch = drvBtn.dataset.drv === 'done'
       ? { status: 'done', delivered_at: new Date().toISOString() }
@@ -920,7 +957,7 @@ document.addEventListener('click', async e => {
   }
   if (t.id === 'freeSave') {
     const on = $('#freeOn').checked ? 'on' : 'off';
-    SET = await API.saveSettings({ free_delivery: on, free_delivery_until: $('#freeUntil').value, free_delivery_note: $('#freeNote').value });
+    SET = await API.saveSettings({ free_delivery: on, free_delivery_until: $('#freeUntil').value, free_delivery_note: $('#freeNote').value, slogan: ($('#shopSlogan').value || '').trim() });
     await paintSup();
     toast('اتحفظ');
     return;
@@ -1128,6 +1165,10 @@ async function reportHTML() {
    التشغيل
    ============================================================ */
 async function boot() {
+  try {
+    window.__MODE = await API.probe();
+    window.__LOCAL = (window.__MODE === 'local');
+  } catch (e) { window.__LOCAL = true; }
   try {
     SET = await API.settings();
   } catch (e) {
