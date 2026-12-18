@@ -2,7 +2,7 @@
    - التنقل وملفات الكود (beshry.js, beshry.css, db.js) = من الشبكة الأول، والكاش احتياطي.
    - الباقي (أيقونات، منافيست، خطوط) = من الكاش الأول.
    كل نشر بيغيّر رقم النسخة، فالقديم بيتمسح بالكامل. */
-const CACHE = 'beshry-app-v20';
+const CACHE = 'beshry-app-v21';
 
 /* الملفات اللي بتتخزن مع التثبيت. لازم كلها موجودة فعلًا في الريبو،
    وإلا add() هيفشل ويسيب كاش ناقص. */
@@ -19,10 +19,8 @@ const SHELL = [
   './favicon-32.png',
   './favicon-16.png',
   './favicon-24.png',
-  './fonts/alexandria-var.woff2',
-  './fonts/plex-400.woff2',
-  './fonts/plex-600.woff2',
-  './fonts/plex-700.woff2'
+  './fonts/readex-ar.woff2',
+  './fonts/readex-lat.woff2'
 ];
 
 /* الكود بيتغير مع كل نشر، فمينفعش يتقدم من الكاش. */

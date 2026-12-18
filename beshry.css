@@ -5,13 +5,14 @@
    ========================================================== */
 
 /* ---------- الخطوط — محلية، بدون CDN ---------- */
-@font-face{font-family:'Alexandria';font-style:normal;font-weight:100 900;font-display:swap;src:url('fonts/alexandria-var.woff2') format('woff2');unicode-range:U+0020-007E,U+00A0,U+00AB,U+00BB,U+00D7,U+060C,U+061B,U+061F,U+0621-064A,U+0651-0652,U+0660-0669,U+0670,U+200C-200F,U+2010-2015,U+2018-201D,U+2022,U+2026,U+20AC,U+2212,U+FEFF;}
-@font-face{font-family:'IBM Plex Sans Arabic';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/plex-400.woff2') format('woff2');unicode-range:U+0020-007E,U+00A0,U+00AB,U+00BB,U+00D7,U+060C,U+061B,U+061F,U+0621-064A,U+0651-0652,U+0660-0669,U+0670,U+200C-200F,U+2010-2015,U+2018-201D,U+2022,U+2026,U+20AC,U+2212,U+FEFF;}
-@font-face{font-family:'IBM Plex Sans Arabic';font-style:normal;font-weight:600;font-display:swap;src:url('fonts/plex-600.woff2') format('woff2');unicode-range:U+0020-007E,U+00A0,U+00AB,U+00BB,U+00D7,U+060C,U+061B,U+061F,U+0621-064A,U+0651-0652,U+0660-0669,U+0670,U+200C-200F,U+2010-2015,U+2018-201D,U+2022,U+2026,U+20AC,U+2212,U+FEFF;}
-@font-face{font-family:'IBM Plex Sans Arabic';font-style:normal;font-weight:700;font-display:swap;src:url('fonts/plex-700.woff2') format('woff2');unicode-range:U+0020-007E,U+00A0,U+00AB,U+00BB,U+00D7,U+060C,U+061B,U+061F,U+0621-064A,U+0651-0652,U+0660-0669,U+0670,U+200C-200F,U+2010-2015,U+2018-201D,U+2022,U+2026,U+20AC,U+2212,U+FEFF;}
-/* بدائل بمقاسات مطابقة: تقلل القفزة وقت تبديل الخط */
-@font-face{font-family:'Alexandria Fallback';src:local('Arial'),local('Roboto'),local('Helvetica Neue');size-adjust:102.3%;ascent-override:96.8%;descent-override:25.1%;line-gap-override:0%}
-@font-face{font-family:'Plex Fallback';src:local('Arial'),local('Roboto'),local('Helvetica Neue');size-adjust:99.4%;ascent-override:108.5%;descent-override:41.5%;line-gap-override:0%}
+/* Readex Pro — عربي + لاتيني، متغير 200-700، ملفين مضغوطين على المحارف المستخدمة بس */
+@font-face{font-family:'Readex Pro';font-style:normal;font-weight:200 700;font-display:swap;
+  src:url('fonts/readex-ar.woff2') format('woff2');
+  unicode-range:U+060C,U+061B,U+061F,U+0621-064A,U+0651-0652,U+0660-0669,U+0670,U+200C-200F,U+FB50-FDFF,U+FE70-FEFC;}
+@font-face{font-family:'Readex Pro';font-style:normal;font-weight:200 700;font-display:swap;
+  src:url('fonts/readex-lat.woff2') format('woff2');
+  unicode-range:U+0020-007E,U+00A0,U+00AB,U+00BB,U+00D7,U+2010-2015,U+2018-201D,U+2022,U+2026,U+20AC,U+2212,U+FEFF;}
+@font-face{font-family:'Readex Fallback';src:local('Arial'),local('Roboto'),local('Helvetica Neue');size-adjust:100%;ascent-override:100%;descent-override:26%;line-gap-override:0%}
 
 :root{
   /* ===== هوية بشري ماركت — المصدر الوحيد للألوان ===== */
@@ -30,8 +31,8 @@
   --bm-success:#1F6B4D; --bm-success-bg:#E7F1EC;
   --bm-info:#0C3445; --bm-info-bg:#E9EFFA;
   --bm-danger:#B3261E; --bm-danger-bg:#FBE9E7;
-  --bm-font-display:"Alexandria","Alexandria Fallback",system-ui,sans-serif;
-  --bm-font-body:"IBM Plex Sans Arabic","Plex Fallback",system-ui,sans-serif;
+  --bm-font-display:"Readex Pro","Readex Fallback",system-ui,sans-serif;
+  --bm-font-body:"Readex Pro","Readex Fallback",system-ui,sans-serif;
   --bm-r-sm:8px; --bm-r-md:12px; --bm-r-lg:16px; --bm-r-xl:20px; --bm-r-pill:999px;
   --bm-tap:52px; --bm-gutter:16px;
   --bm-shadow-1:0 1px 2px rgba(6,27,41,.05), 0 6px 18px rgba(6,27,41,.05);
@@ -472,3 +473,26 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
    والهيدر عنده مساحة سفلية محجوزة بنفس الارتفاع في كل الشاشات. */
 .hdrbar .hdr{position:relative;z-index:1}
 .hdr.center{padding-bottom:34px}
+
+/* ============================================================
+   خامات مولّدة — CSS/SVG بس، صفر تحميل
+   ============================================================ */
+/* حبيبات على الكحلي (شفافية منخفضة، مش فوق أي نص) */
+.hdrbar{background-color:var(--bm-navy);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 .78 0 0 0 0 .80 0 0 0 0 .84 0 0 0 .10 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E")}
+
+/* ورق خفيف على الكروت */
+.pcard,.card,.mo{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 .34 0 0 0 0 .32 0 0 0 0 .28 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23p)'/%3E%3C/svg%3E");background-size:180px 180px}
+
+/* ذهب حقيقي: ٧ وقفات + لمعة قطرية. أغمق وقفة #C0920F وتباينها مع النص الأسود 6.9:1 */
+.btn.primary{
+  background:
+    radial-gradient(120% 180% at 16% 0%, rgba(255,255,255,.50) 0%, rgba(255,255,255,0) 44%),
+    linear-gradient(100deg,#FFD75E 0%,#F0C22A 16%,#FFDE7A 32%,#D9A514 50%,#C0920F 68%,#E8B41C 84%,#FFD75E 100%);
+  color:var(--bm-black);
+  border-color:#C0920F;
+  box-shadow:0 1px 0 rgba(255,255,255,.55) inset, 0 -1px 0 rgba(0,0,0,.14) inset, 0 4px 14px rgba(138,106,18,.22)}
+.btn.primary:active{
+  background:
+    radial-gradient(120% 180% at 16% 0%, rgba(255,255,255,.30) 0%, rgba(255,255,255,0) 40%),
+    linear-gradient(100deg,#E8B41C 0%,#D9A514 50%,#C0920F 100%);
+  box-shadow:0 1px 0 rgba(0,0,0,.10) inset}
