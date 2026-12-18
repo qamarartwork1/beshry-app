@@ -284,14 +284,14 @@ begin
   if st.supervisor_code is not null then
     if p_old is null or st.supervisor_code <> extensions.crypt(p_old, st.supervisor_code) then
       perform private._attempt('code-set', false, null);
-      raise exception 'wrong-code' using errcode = '28000';
+      return json_build_object('error', 'wrong-code');   -- رجوع عادي مش raise: الـraise بيلغي تسجيل المحاولة
     end if;
   end if;
 
   prob := private._code_problem(p_new);
   if prob is not null then
     perform private._attempt('code-set', false, null);
-    raise exception '%', prob using errcode = '22023';
+    return json_build_object('error', prob);
   end if;
 
   update settings
@@ -313,10 +313,13 @@ begin
   select * into st from settings where id = 1;
   if st.supervisor_recovery is null or st.supervisor_recovery <> extensions.crypt(upper(p_recovery), st.supervisor_recovery) then
     perform private._attempt('code-set', false, null);
-    raise exception 'wrong-recovery' using errcode = '28000';
+    return json_build_object('error', 'wrong-recovery');
   end if;
   prob := private._code_problem(p_new);
-  if prob is not null then raise exception '%', prob using errcode = '22023'; end if;
+  if prob is not null then
+    perform private._attempt('code-set', false, null);
+    return json_build_object('error', prob);
+  end if;
   update settings set supervisor_code = extensions.crypt(p_new, extensions.gen_salt('bf')),
                       supervisor_recovery = extensions.crypt(upper(p_recovery_new), extensions.gen_salt('bf')),
                       updated_at = now()
@@ -334,7 +337,7 @@ begin
   select * into st from settings where id = 1;
   if st.supervisor_code is null or st.supervisor_code <> extensions.crypt(p_code, st.supervisor_code) then
     perform private._attempt('supervisor', false, null);
-    raise exception 'wrong-code' using errcode = '28000';
+    return json_build_object('error', 'wrong-code');   -- لازم رجوع عادي عشان المحاولة تثبت
   end if;
   perform private._attempt('supervisor', true, null);
   return json_build_object('token', private._new_session('supervisor', null),
@@ -351,7 +354,7 @@ begin
    where active and code_hash is not null and code_hash = extensions.crypt(p_code, code_hash) limit 1;
   if not found then
     perform private._attempt('driver', false, null);
-    raise exception 'wrong-code' using errcode = '28000';
+    return json_build_object('error', 'wrong-code');   -- رجوع عادي مش raise
   end if;
   perform private._attempt('driver', true, null);
   update drivers set last_login_at = now() where id = d.id;
@@ -780,7 +783,7 @@ begin
   prob := private._code_problem(p_new);
   if prob is not null then
     perform private._attempt('code-set', false, null);
-    raise exception '%', prob using errcode = '22023';
+    return json_build_object('error', prob);
   end if;
   update settings
      set supervisor_code = extensions.crypt(p_new, extensions.gen_salt('bf')),

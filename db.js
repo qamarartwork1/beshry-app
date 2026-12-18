@@ -249,9 +249,13 @@ const SB = {
   },
   async driverByCode(code) { try {
       const r = await sbRpc('driver_login', { p_code: code });
+      if (!r || r.error || !r.token) return null;
       sbSaveSession(r.token, 'driver');
       return { id: r.id, name: r.name, must_change: !!r.must_change, code_hash: 'sb' };
-    } catch (e) { return null; }
+    } catch (e) {
+      if (e.status === 429 || /too-many/i.test(String(e.message))) throw new Error('too-many-attempts');
+      return null;
+    }
   },
   async driver(id) { return (await SB.allDrivers()).find(d => d.id === id) || null; },
   async driverCodeHashes() { return []; },
@@ -260,25 +264,29 @@ const SB = {
   },
   async supervisorByCode(code) { try {
       const r = await sbRpc('supervisor_login', { p_code: code });
+      if (!r || r.error || !r.token) return false;
       sbSaveSession(r.token, 'supervisor');
-      return { name: (r && r.name) || '', shop_name: (r && r.shop_name) || '' };
+      return { name: r.name || '', shop_name: r.shop_name || '' };
     } catch (e) {
-      if (e.status === 429) throw new Error('too-many-attempts');
+      if (e.status === 429 || /too-many/i.test(String(e.message))) throw new Error('too-many-attempts');
       return false;
     }
   },
   async supervisorHasCode() { return !!(await SB.settings()).supervisor_code_hash; },
   async setSupervisorCode(code, recovery) { const t = sbToken();
+    let r = null;
     if (t && SB_ROLE === 'supervisor') {
-      await sbRpc('supervisor_change_code', { p_token: t, p_new: code, p_recovery_new: recovery });
+      r = await sbRpc('supervisor_change_code', { p_token: t, p_new: code, p_recovery_new: recovery });
     } else if (SB_PENDING_RECOVERY) {
       const recNew = genRecovery();
-      await sbRpc('supervisor_reset_by_recovery', { p_recovery: SB_PENDING_RECOVERY, p_new: code, p_recovery_new: recNew });
+      r = await sbRpc('supervisor_reset_by_recovery', { p_recovery: SB_PENDING_RECOVERY, p_new: code, p_recovery_new: recNew });
+      if (r && r.error) return r;   /* كود استرجاع غلط: المحاولة تفضل مفتوحة */
       SB_PENDING_RECOVERY = null;
       window.__SB_NEW_RECOVERY = recNew;
     } else {
-      await sbRpc('supervisor_set_code', { p_new: code, p_recovery: recovery, p_old: null });
+      r = await sbRpc('supervisor_set_code', { p_new: code, p_recovery: recovery, p_old: null });
     }
+    if (r && r.error) return r;
     return true;
   },
   async setSupervisorRecovery(rec) { return true; },
