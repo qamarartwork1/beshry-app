@@ -15,6 +15,7 @@ create table if not exists settings (
   id                int primary key default 1 check (id = 1),
   shop_name         text not null default 'بشري ماركت',
   shop_phone        text not null default '',
+  shop_email        text not null default '',   -- إيميل المحل
   supervisor_name   text not null default '',
   supervisor_phone  text not null default '',
   supervisor_code   text,                       -- bcrypt hash
@@ -25,6 +26,8 @@ create table if not exists settings (
   updated_at        timestamptz not null default now()
 );
 insert into settings (id) values (1) on conflict (id) do nothing;
+
+alter table settings add column if not exists shop_email text not null default '';
 
 create table if not exists products (
   id          uuid primary key default extensions.gen_random_uuid(),
@@ -254,9 +257,10 @@ end $$;
 -- ---------- المشرف ----------
 create or replace function supervisor_state()
 returns json language sql security definer set search_path = public, extensions as $$
+  /* بيانات عامة للعميل بس: مفيش اسم ولا تليفون مشرف هنا.
+     اسم المشرف بييجي من supervisor_login (بجلسة) مش من الدالة المفتوحة دي. */
   select json_build_object('has_code', supervisor_code is not null,
-                           'name', supervisor_name,
-                           'shop_name', shop_name, 'shop_phone', shop_phone,
+                           'shop_name', shop_name, 'shop_phone', shop_phone, 'shop_email', shop_email,
                            'free_delivery', free_delivery,
                            'free_delivery_until', free_delivery_until,
                            'free_delivery_note', free_delivery_note)
@@ -562,6 +566,7 @@ begin
   update settings set
     shop_name = coalesce(p->>'shop_name', shop_name),
     shop_phone = coalesce(p->>'shop_phone', shop_phone),
+    shop_email = coalesce(p->>'shop_email', shop_email),
     supervisor_name = coalesce(p->>'supervisor_name', supervisor_name),
     supervisor_phone = coalesce(p->>'supervisor_phone', supervisor_phone),
     free_delivery = coalesce((p->>'free_delivery')::boolean, free_delivery),
@@ -781,6 +786,7 @@ revoke all on function supervisor_price_log(text) from public;
 grant execute on function supervisor_price_log(text) to anon, authenticated;
 
 -- ---------- تسليم المحل: مسح كل حاجة وترك الأصناف ----------
+-- ملاحظة: مفيش نسخة احتياطية تلقائية. لو اتندت من الواجهة يوم، لازم تصدير JSON قبلها.
 create or replace function supervisor_handover(p_token text, p_confirm text)
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare s sessions;

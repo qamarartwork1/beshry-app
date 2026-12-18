@@ -22,6 +22,7 @@ const SEED_DRIVERS = [
 const SEED_SETTINGS = {
   shop_name: 'بشري ماركت',
   shop_phone: '01501512001',
+  shop_email: '',
   supervisor_name: '',
   supervisor_phone: '01501512001',
   supervisor_code_hash: '',
@@ -151,8 +152,8 @@ const SB = {
   },
   async settings() { const st = await sbRpc('supervisor_state', {});
     return {
-      shop_name: st.shop_name || '', shop_phone: st.shop_phone || '',
-      supervisor_name: st.name || '', supervisor_phone: '',
+      shop_name: st.shop_name || '', shop_phone: st.shop_phone || '', shop_email: st.shop_email || '',
+      supervisor_name: '', supervisor_phone: '',   /* الاسم مش بيتقرا من الدالة المفتوحة — بييجي من جلسة المشرف */
       supervisor_code_hash: st.has_code ? 'sb' : '',
       supervisor_recovery_hash: '',
       free_delivery: st.free_delivery ? 'on' : 'off',
@@ -163,12 +164,15 @@ const SB = {
   async saveSettings(patch) { const p = {};
     if ('shop_name' in patch) p.shop_name = patch.shop_name;
     if ('shop_phone' in patch) p.shop_phone = patch.shop_phone;
+    if ('shop_email' in patch) p.shop_email = patch.shop_email;
     if ('supervisor_name' in patch) p.supervisor_name = patch.supervisor_name;
     if ('free_delivery' in patch) p.free_delivery = patch.free_delivery === 'on';
     if ('free_delivery_until' in patch) p.free_delivery_until = patch.free_delivery_until || null;
     if ('free_delivery_note' in patch) p.free_delivery_note = patch.free_delivery_note;
     await sbRpc('supervisor_save_settings', { p_token: sbToken(), p: p });
-    return SB.settings();
+    const out = await SB.settings();
+    if ('supervisor_name' in p) out.supervisor_name = p.supervisor_name;
+    return out;
   },
   async products() {
     /* offer_price اتضاف في تحديث 2026-12-18. لو القاعدة لسه ماعندهاش العمود،

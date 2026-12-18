@@ -762,7 +762,8 @@ async function paintSup() {
       <div class="grid2" style="margin-top:12px">
         <div class="field"><label>اسم المحل</label><input id="setShop" value="${esc(SET.shop_name || '')}"></div>
         <div class="field"><label>تليفون المحل</label><input id="setPhone" inputmode="tel" value="${esc(SET.shop_phone || '')}"></div>
-        <div class="field"><label>اسم المشرف</label><input id="setSupName" value="${esc(SET.supervisor_name || '')}" placeholder="الاسم اللي يظهر في اللوحة"></div>
+        <div class="field"><label>إيميل الإدارة</label><input id="setEmail" type="email" inputmode="email" dir="ltr" value="${esc(SET.shop_email || '')}" placeholder="name@example.com"></div>
+        <div class="field"><label>اسم المشرف</label><input id="setSupName" value="${esc(SET.supervisor_name || (session && session.name) || '')}" placeholder="الاسم اللي يظهر في اللوحة"></div>
       </div>
       <div class="lrow" style="margin-top:10px"><span>كود الدخول</span><b>${SET.supervisor_code_hash ? 'محدد' : 'لسه ما اتحددش'}</b></div>
       <button class="btn" id="codeChange" style="margin-top:10px">تغيير كودي</button>
@@ -1179,6 +1180,7 @@ document.addEventListener('click', async e => {
     SET = await API.saveSettings({
       shop_name: ($('#setShop').value || '').trim() || SET.shop_name,
       shop_phone: ($('#setPhone').value || '').replace(/\D/g, ''),
+      shop_email: ($('#setEmail').value || '').trim(),
       supervisor_name: supName
     });
     if (session && session.role === 'supervisor') { session.name = supName || SET.supervisor_name || 'المشرف'; saveSession(); }
