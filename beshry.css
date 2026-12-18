@@ -60,7 +60,7 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
   margin-inline:calc(-1 * var(--bm-gutter))}
 .hdr-rule{height:1.5px;border-radius:2px;
   background:linear-gradient(90deg,rgba(217,165,20,0),rgba(217,165,20,.75) 14%,rgba(217,165,20,.75) 86%,rgba(217,165,20,0))}
-.hdr{background:none;color:var(--bm-cream);position:relative;padding:16px 0 12px}
+.hdr{background:none;color:var(--bm-cream);position:relative;padding:16px 0 34px}
 .hdr::after{content:none}
 .hdr-lock{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px}
 .hdr-logo{height:56px;width:auto;max-width:150px;object-fit:contain;flex:0 0 auto}
@@ -69,7 +69,7 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .hdr-slogan{font-size:13.5px;font-weight:400;color:var(--bm-gray);margin-top:3px}
 .hdr-out{margin-inline-start:auto;color:var(--bm-gold-bright);font-weight:700;font-size:14px;padding:10px 8px;
   background:none;border:0;font-family:inherit}
-.hdr.sm{padding:10px 0}
+.hdr.sm{padding:10px 0 34px}
 .hdr.sm .hdr-logo{width:42px;height:42px}
 .hdr.sm .hdr-name{font-size:18px}
 /* النسخة (ب): الصقر فوق والاسم في النص */
@@ -381,7 +381,7 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .about-card .lrow{text-align:start}
 
 /* ---------- سكاي لاين إسكندرية ورا الهيدر ---------- */
-.skyline{position:absolute;inset-inline:0;bottom:0;width:100%;height:74px;display:block;
+.skyline{position:absolute;inset-inline:0;bottom:0;width:100%;height:34px;display:block;
   pointer-events:none;opacity:.9}
 .hdrbar .hdr{position:relative;z-index:1}
 
@@ -467,3 +467,8 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .off-ico svg{width:26px;height:26px}
 .off-card .q{margin:0 0 8px}
 .off-card .sub{margin:0;color:var(--bm-muted);font-size:14.5px;line-height:1.7}
+
+/* السكاي لاين ما يعدّيش على أي نص: الشريط على الحد السفلي بارتفاع ثابت،
+   والهيدر عنده مساحة سفلية محجوزة بنفس الارتفاع في كل الشاشات. */
+.hdrbar .hdr{position:relative;z-index:1}
+.hdr.center{padding-bottom:34px}

@@ -9,14 +9,9 @@
 -- ============================================================
 
 alter table settings add column if not exists slogan text not null default '';
-alter table settings alter column free_delivery set default false;
-alter table settings alter column free_delivery_note set default '';
-
+-- عرض التوصيل المجاني مقصود عند صاحب المحل — الملف ده مش بيقفله.
 update settings
-   set free_delivery = false,
-       free_delivery_until = null,
-       free_delivery_note = '',
-       slogan = 'كل اللي ناقصك، على بابك',
+   set slogan = 'كل اللي ناقصك، على بابك',
        updated_at = now()
  where id = 1;
 

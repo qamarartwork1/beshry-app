@@ -36,7 +36,8 @@ const ICO = {
   pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.8c0-4.6 6.6-6.4 6.6-11A6.6 6.6 0 0 0 5.4 9.8c0 4.6 6.6 6.4 6.6 11z"/><circle cx="12" cy="9.8" r="2.5"/></svg>',
   note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 19.6h3.9L19.8 8.1a2.1 2.1 0 0 0-3-3L5.3 16.6z"/><path d="M14.4 6.6 17.4 9.6"/></svg>',
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.8" y="10.4" width="14.4" height="9.8" rx="2.6"/><path d="M8.2 10.4V7.9a3.8 3.8 0 0 1 7.6 0v2.5"/></svg>',
-  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.6"/><path d="M19.6 19.6 15.4 15.4"/></svg>'
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.6"/><path d="M19.6 19.6 15.4 15.4"/></svg>',
+  wifioff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 8.6a15.4 15.4 0 0 1 17.2 0"/><path d="M6.6 12.3a10.6 10.6 0 0 1 10.8 0"/><path d="M9.8 15.8a5.8 5.8 0 0 1 4.4 0"/><circle cx="12" cy="19" r="1.15" fill="currentColor" stroke="none"/><path d="M3.6 3.6 20.4 20.4"/></svg>'
 };
 
 
@@ -665,7 +666,7 @@ function screenOffline() {
       <div class="hdr-rule"></div>
     </div>
     <div class="card off-card">
-      <span class="off-ico">${ICO.pin}</span>
+      <span class="off-ico">${ICO.wifioff}</span>
       <h1 class="q">مفيش اتصال</h1>
       <p class="sub">التطبيق مش قادر يوصل لبيانات المحل دلوقتي. اتأكد من النت وجرّب تاني.</p>
       <button class="btn primary wide" id="retryBtn" style="margin-top:14px">حاول تاني</button>

@@ -299,7 +299,7 @@ begin
    where id = 1;
 
   perform private._attempt('code-set', true, null);
-  delete from sessions where true;   -- safeupdate بيمنع DELETE من غير WHERE                       -- كل الجلسات القديمة بتبطل مع تغيير الكود
+  delete from sessions where true;   -- safeupdate بيمنع DELETE من غير WHERE — وكل الجلسات القديمة بتبطل مع تغيير الكود
   return json_build_object('ok', true);
 end $$;
 
@@ -764,7 +764,7 @@ begin
          updated_at = now()
    where id = 1;
   perform private._attempt('code-set', true, null);
-  delete from sessions where true;   -- safeupdate بيمنع DELETE من غير WHERE                   -- كل الجلسات القديمة بتبطل
+  delete from sessions where true;   -- safeupdate بيمنع DELETE من غير WHERE — كل الجلسات القديمة بتبطل
   return json_build_object('ok', true);
 end $$;
 grant execute on function supervisor_change_code(text, text, text) to anon, authenticated;
