@@ -55,7 +55,7 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .sec{font-family:var(--bm-font-display);font-weight:700;font-size:18px;margin:18px 0 10px}
 
 /* ---------- الهيدر ---------- */
-.hdrbar{position:sticky;top:0;z-index:60;background:var(--bm-navy);
+.hdrbar{position:sticky;top:0;z-index:60;background:var(--bm-navy);overflow:hidden;
   padding-top:env(safe-area-inset-top,0px);padding-inline:var(--bm-gutter);
   margin-inline:calc(-1 * var(--bm-gutter))}
 .hdr-rule{height:1.5px;border-radius:2px;
@@ -368,3 +368,73 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .prev-exit{background:var(--bm-navy);color:var(--bm-surface);border:0;border-radius:999px;padding:8px 14px;
   font-family:inherit;font-weight:700;font-size:13px;cursor:pointer}
 .btn[disabled],.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* ---------- شاشة الفتح + عن التطبيق ---------- */
+.splash{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  background:var(--bm-navy);padding:24px}
+.splash-logo{width:min(78vw,340px);height:auto}
+.splash-line{color:var(--bm-gray);font-size:15px}
+.about-card{background:var(--bm-surface);border:1px solid var(--bm-line);border-radius:var(--bm-r-xl);
+  padding:22px;margin-top:10px;text-align:center;box-shadow:var(--bm-shadow-1)}
+.about-logo{width:min(80%,320px);height:auto;margin:4px auto 12px;display:block}
+.about-slogan{color:var(--bm-navy);font-family:var(--bm-font-display);font-weight:700;font-size:16px;margin:0 0 14px}
+.about-card .lrow{text-align:start}
+
+/* ---------- سكاي لاين إسكندرية ورا الهيدر ---------- */
+.skyline{position:absolute;inset-inline:0;bottom:0;width:100%;height:74px;display:block;
+  pointer-events:none;opacity:.9}
+.hdrbar .hdr{position:relative;z-index:1}
+
+/* ---------- سعر العرض ---------- */
+.badge-offer{display:inline-block;margin-inline-start:6px;background:var(--bm-gold);color:var(--bm-black);
+  font-family:var(--bm-font-display);font-weight:800;font-size:11px;line-height:1;padding:4px 7px;border-radius:6px;vertical-align:middle}
+.price-old{display:inline-block;margin-inline-start:6px;color:var(--bm-muted);font-size:13px;
+  text-decoration:line-through;font-variant-numeric:tabular-nums}
+.price-old::after{content:' ج.م';font-size:10px}
+
+/* ---------- تفاصيل المنتج ---------- */
+.pd-card{background:var(--bm-surface);border:1px solid var(--bm-line);border-radius:var(--bm-r-xl);
+  overflow:hidden;box-shadow:var(--bm-shadow-1);margin-top:6px}
+.pd-img{position:relative;aspect-ratio:4/3;background:var(--bm-surface);display:flex;align-items:center;justify-content:center}
+.pd-img svg{width:40%;height:40%;max-width:120px;max-height:120px;color:var(--bm-navy)}
+.pd-img .pimg-i{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:0;opacity:0;transition:opacity .2s var(--bm-ease);z-index:2}
+.pd-img:has(.pimg-i.in) > svg{display:none}
+.pd-img .pimg-i.in{opacity:1}
+.pd-body{padding:16px}
+.pd-cat{color:var(--bm-muted);font-size:12.5px;margin-bottom:6px}
+.pd-name{font-family:var(--bm-font-display);font-weight:800;font-size:20px;line-height:1.35;color:var(--bm-ink);margin:0}
+.pd-unit{color:var(--bm-muted);font-size:13.5px;margin-top:6px}
+.pd-price{margin-top:12px;display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+.pd-save{margin-top:6px;color:var(--bm-gold-text);font-size:13px;font-weight:600}
+.pd-qty{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;
+  padding-top:14px;border-top:.5px solid var(--bm-line)}
+.pd-qty>span{font-size:14px;color:var(--bm-muted)}
+.step.big{height:46px;min-width:126px}
+.step.big button{width:42px;height:46px;font-size:22px}
+
+/* ---------- مراجعة الطلب ---------- */
+.review{margin-top:14px}
+.rv-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:.5px solid var(--bm-line);font-size:14px}
+.rv-row span{color:var(--bm-muted)}
+.rv-row b{text-align:end;max-width:62%}
+
+/* ---------- طلباتي ---------- */
+.mo{display:block;width:100%;text-align:start;border:1px solid var(--bm-line);background:var(--bm-surface);
+  border-radius:var(--bm-r-lg);padding:14px;margin-bottom:10px;box-shadow:var(--bm-shadow-1);font:inherit;color:inherit}
+.mo:active{transform:scale(.99)}
+.mo .ohead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.mo-sum{display:block;color:var(--bm-muted);font-size:13px;line-height:1.6}
+.mo-go{display:block;margin-top:8px;color:var(--bm-gold-text);font-weight:700;font-size:13.5px}
+
+/* ---------- شريط الثقة ---------- */
+.trust{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px;padding-top:14px;border-top:.5px solid var(--bm-line)}
+.trust .tr{display:flex;flex-direction:column;align-items:center;gap:6px}
+.trust .tr-ico{width:34px;height:34px;border-radius:50%;background:var(--bm-gold-soft);display:flex;align-items:center;justify-content:center;color:var(--bm-gold-text)}
+.trust .tr-ico svg{width:19px;height:19px}
+.trust .tr b{font-size:12.5px;font-weight:700;color:var(--bm-navy)}
+
+/* ---------- بطاقة الطيار في التتبع ---------- */
+.drvcard{border-color:var(--bm-gold)}
+
+/* ---------- سعر العرض في لوحة المشرف ---------- */
+.pinput.offer{width:96px}

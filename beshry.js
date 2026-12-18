@@ -5,6 +5,7 @@
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 
+const APP_VERSION = '1.0';
 let SET = {};
 let session = null;            // {role:'supervisor'|'driver', id, name} | {role:'customer', phone}
 let cart = [];                 // [{pid,name,price,unit,qty}]
@@ -18,6 +19,10 @@ let waBlocked = false;
 let ui = { cat: 'الكل', q: '', filter: 'all', supTab: 'orders' };
 let lastOrderId = null;
 let LAST = {};
+let prodId = null;        // الصنف المفتوح في شاشة التفاصيل
+let reviewOpen = false;   // خطوة مراجعة الطلب قبل الإرسال
+let draft = null;         // بيانات الفورم بين المراجعة والإرسال
+let trackOrder = null;    // الطلب المعروض في شاشة التتبع
 let preview = false;      // معاينة الطيار من لوحة المشرف — قراءة بس   // آخر بيانات كتبها العميل في الفورم، عشان الفورم يفتكرها — مش حساب ولا تسجيل دخول
 
 
@@ -165,6 +170,75 @@ async function verifySession() {
 function clearSession() { session = null; saveSession(); }
 function cartCount() { return cart.reduce((a, i) => a + i.qty, 0); }
 function cartTotal() { return Math.round(cart.reduce((a, i) => a + i.price * i.qty, 0) * 100) / 100; }
+
+/* سعر العرض بيظهر بس لو موجود وفعليًا أقل من السعر — غير كده مفيش بادج ولا سعر مشطوب */
+function offerOf(p) {
+  const pr = Number(p && p.price) || 0;
+  const of = (p && p.offer_price != null && p.offer_price !== '') ? Number(p.offer_price) : null;
+  return (of != null && isFinite(of) && of > 0 && of < pr) ? of : null;
+}
+function priceHtml(p) {
+  const of = offerOf(p);
+  if (of == null) return `<span class="price">${money(p.price)} <small>ج.م</small></span>`;
+  return `<span class="price">${money(of)} <small>ج.م</small></span>` +
+         `<span class="price-old">${money(p.price)}</span><span class="badge-offer">عرض</span>`;
+}
+function myOrders() { try { const a = JSON.parse(localStorage.getItem('beshry_my_orders') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function rememberOrder(o) {
+  const a = myOrders().filter(x => x.code !== o.code);
+  a.unshift(o);
+  try { localStorage.setItem('beshry_my_orders', JSON.stringify(a.slice(0, 20))); } catch (e) {}
+}
+
+/* ===== سكاي لاين إسكندرية — SVG بسيط، كحلي أفتح درجة، تباين منخفض جدًا ===== */
+const SKYLINE = `<svg class="skyline" viewBox="0 0 390 74" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+  <g fill="#0C3445">
+    <!-- البحر والكورنيش -->
+    <rect x="0" y="70" width="390" height="4"/>
+    <!-- أسطح المدينة: بيوت متفاوتة الارتفاع -->
+    <rect x="0" y="62" width="26" height="12"/>
+    <rect x="26" y="56" width="20" height="18"/>
+    <rect x="46" y="64" width="30" height="10"/>
+    <!-- مأذنة -->
+    <rect x="80" y="38" width="6" height="36"/>
+    <rect x="76" y="52" width="14" height="3"/>
+    <path d="M83 28l5 10h-10z"/>
+    <!-- قبة -->
+    <path d="M100 64a12 11 0 0 1 24 0z"/>
+    <rect x="100" y="64" width="24" height="10"/>
+    <rect x="110" y="50" width="4" height="6"/>
+    <!-- أسطح -->
+    <rect x="130" y="60" width="24" height="14"/>
+    <rect x="154" y="66" width="18" height="8"/>
+    <rect x="172" y="58" width="28" height="16"/>
+    <rect x="200" y="64" width="22" height="10"/>
+    <!-- مأذنة تانية أقصر -->
+    <rect x="228" y="46" width="5" height="28"/>
+    <rect x="224" y="58" width="13" height="2.5"/>
+    <path d="M230.5 38l4 8h-8z"/>
+    <rect x="236" y="62" width="26" height="12"/>
+    <!-- قلعة قايتباي -->
+    <rect x="270" y="66" width="86" height="8"/>
+    <rect x="276" y="56" width="74" height="10"/>
+    <!-- شرفات القلعة -->
+    <rect x="276" y="52" width="6" height="4"/><rect x="288" y="52" width="6" height="4"/>
+    <rect x="300" y="52" width="6" height="4"/><rect x="312" y="52" width="6" height="4"/>
+    <rect x="324" y="52" width="6" height="4"/><rect x="336" y="52" width="6" height="4"/>
+    <!-- برج القلعة -->
+    <rect x="296" y="30" width="34" height="22"/>
+    <rect x="296" y="26" width="6" height="4"/><rect x="308" y="26" width="6" height="4"/><rect x="320" y="26" width="6" height="4"/>
+    <path d="M304 30a9 8 0 0 1 18 0z"/>
+    <!-- قبة صغيرة يمين -->
+    <path d="M344 52a8 7 0 0 1 16 0z"/>
+    <rect x="344" y="52" width="16" height="14"/>
+    <!-- نخلة -->
+    <rect x="248" y="58" width="2.5" height="16"/>
+    <path d="M249 58c-6-3-10-1-11 3 4-2 8-2 11 0zM249 58c6-3 10-1 11 3-4-2-8-2-11 0zM249 58c-2-6 1-9 5-10-3 3-4 7-3 10z"/>
+    <!-- هوائي -->
+    <rect x="188" y="44" width="2" height="14"/>
+  </g></svg>`;
+
+function hdrSkyline() { return SKYLINE; }
 
 function go(r) {
   if (r !== 'drv') preview = false;
@@ -347,6 +421,7 @@ function screenCust() {
           </div>
         </div>
       </header>
+      ${hdrSkyline()}
       <div class="hdr-rule"></div>
     </div>
     ${localNote()}
@@ -364,18 +439,18 @@ function screenCust() {
       ${list.length ? list.map(p => {
         const n = cart.find(i => i.pid === p.id);
         return `<article class="pcard">
-          <div class="pimg">${catArt(p.cat)}<img class="pimg-i" src="${imgSrc(p)}" alt="${esc(p.name)}" loading="lazy" decoding="async"></div>
-          <div class="pname">${esc(p.name)}</div>
+          <div class="pimg" data-prod="${esc(p.id)}">${catArt(p.cat)}<img class="pimg-i" src="${imgSrc(p)}" alt="${esc(p.name)}" loading="lazy" decoding="async"></div>
+          <div class="pname" data-prod="${esc(p.id)}">${esc(p.name)}</div>
           <div class="pmeta">${esc(p.unit)}</div>
           <div class="prow">
-            <span class="price">${money(p.price)} <small>ج.م</small></span>
+            ${priceHtml(p)}
             ${n ? `<div class="step"><button data-dec="${p.id}">−</button><span>${qty(n.qty)}</span><button data-inc="${p.id}">+</button></div>`
                 : `<button class="add" data-inc="${p.id}" aria-label="أضف ${esc(p.name)}">+</button>`}
           </div>
         </article>`;
       }).join('') : '<div class="empty">مفيش صنف بالاسم ده — جرب كلمة تانية</div>'}
     </div>
-    <div class="admin-door"><button class="quiet" data-go="login"><span class="lock">${ICO.lock}</span>دخول الإدارة</button></div>
+    <div class="admin-door"><button class="quiet" data-go="myorders">طلباتي</button><button class="quiet" data-go="login"><span class="lock">${ICO.lock}</span>دخول الإدارة</button><button class="quiet" data-go="about">عن التطبيق</button></div>
     ${cartCount() ? `<div class="cartbar" data-cart="1"><span class="cb-count">${cartCount()}</span><span class="cb-txt">السلة</span><b>${money(cartTotal())} ج.م</b><span class="cb-go">اعرض ›</span></div>` : ''}
   </div>`;
 }
@@ -421,22 +496,26 @@ function screenTrack(order) {
     <div class="track-head">
       <span class="pill ${st.cls}">${st.label}</span>
       <h1 class="q">طلب ${esc(order.code)}</h1>
-      <p class="sub">${order.items.length} صنف — ${money(order.total)} ج.م</p>
+      <p class="sub">${(order.items || []).length} صنف — ${money(order.total)} ج.م</p>
     </div>
     <div class="timeline">
       ${steps.map((s, i) => `<div class="tl ${(STATUS[order.status].step >= i + 1) ? 'on' : ''}"><span class="dot"></span><b>${s[1]}</b></div>`).join('')}
     </div>
     <div class="card">
-      ${order.items.map(i => `<div class="lrow"><span>${qty(i.qty)} × ${esc(i.name)}</span><b>${money(i.line_total)}</b></div>`).join('')}
+      ${(order.items || []).map(i => `<div class="lrow"><span>${qty(i.qty)} × ${esc(i.name)}</span><b>${money(i.line_total)}</b></div>`).join('')}
       <div class="lrow tot"><span>الإجمالي</span><b>${money(order.total)} ج.م</b></div>
       ${order.delivery_free ? '<div class="lrow small"><span>التوصيل</span><b>مجاني</b></div>' : ''}
       <div class="lrow small"><span>العنوان</span><b>${esc(order.address)}</b></div>
     </div>
+    ${order.driver_name ? `<div class="card drvcard"><div class="lrow2"><b>الطيار</b><span>${esc(order.driver_name)}</span></div>
+      ${order.driver_phone ? `<a class="btn wide" href="tel:${esc(order.driver_phone)}" style="margin-top:10px;display:block;text-align:center;text-decoration:none">اتصل بالطيار</a>` : ''}
+      <p class="tiny" style="margin:8px 0 0">لو محتاج تطمن على الطلب، كلمه على الرقم ده.</p></div>` : ''}
     <div class="card" style="margin-top:12px"><div class="lrow2"><b>رقم طلبك</b><span class="code">${esc(order.code)}</span></div>
       <p class="tiny" style="margin:8px 0 0">احتفظ بالرقم ده — المحل بيعرفه بيه. مش محتاج تسجل دخول ولا تعمل حساب.</p></div>
     ${waBlocked ? '<div class="card" style="margin-top:12px;border-color:var(--bm-gold)"><b>واتساب مفتحش لوحده</b><p class="tiny" style="margin:6px 0 0">المتصفح منع الفتح التلقائي. اضغط الزرار الأسود تحت عشان تبعت الطلب للمحل.</p></div>' : ''}
-    <a class="btn primary wide" style="margin-top:12px;display:block;text-align:center;text-decoration:none" href="${waLink(order, order.items)}" target="_blank" rel="noopener">ابعت الطلب على واتساب المحل</a>
+    <a class="btn primary wide" style="margin-top:12px;display:block;text-align:center;text-decoration:none" href="${waLink(order, order.items || [])}" target="_blank" rel="noopener">ابعت الطلب على واتساب المحل</a>
     <button class="btn wide" style="margin-top:10px" data-go="cust">اطلب تاني</button>
+    <button class="btn wide" style="margin-top:10px" data-go="myorders">كل طلباتي</button>
   </div>`;
 }
 
@@ -455,6 +534,7 @@ function screenSup() {
           <button class="hdr-out" data-logout="1">خروج</button>
         </div>
       </header>
+      ${hdrSkyline()}
       <div class="hdr-rule"></div>
     </div>
     ${localNote()}
@@ -465,6 +545,77 @@ function screenSup() {
       <button class="tab ${ui.supTab === 'store' ? 'on' : ''}" data-tab="store"><span class="t-ico">${ICO.cart}</span>المتجر</button>
     </div>
     <div id="supBody"></div>
+  </div>`;
+}
+
+function screenProd() {
+  const p = (window.__PRODS || []).find(x => x.id === prodId);
+  if (!p) return `<div class="wrap narrow"><button class="back" data-go="cust">‹ رجوع للأصناف</button><div class="empty">الصنف مش موجود</div></div>`;
+  const n = cart.find(i => i.pid === p.id);
+  const of = offerOf(p);
+  return `
+  <div class="wrap narrow">
+    <button class="back" data-go="cust">‹ رجوع للأصناف</button>
+    <div class="pd-card">
+      <div class="pd-img">${catArt(p.cat)}<img class="pimg-i" src="${imgSrc(p)}" alt="${esc(p.name)}"></div>
+      <div class="pd-body">
+        <div class="pd-cat">${esc(p.cat)}${p.sub ? ' · ' + esc(p.sub) : ''}</div>
+        <h1 class="pd-name">${esc(p.name)}</h1>
+        <div class="pd-unit">${esc(p.unit)}</div>
+        <div class="pd-price">${priceHtml(p)}</div>
+        ${of != null ? `<div class="pd-save">بتوفر ${money(Math.round((Number(p.price) - of) * 100) / 100)} ج.م</div>` : ''}
+        <div class="pd-qty"><span>الكمية</span>
+          <div class="step big"><button data-dec="${esc(p.id)}">−</button><span>${n ? qty(n.qty) : '0'}</span><button data-inc="${esc(p.id)}">+</button></div>
+        </div>
+        <button class="btn primary wide" data-inc="${esc(p.id)}" style="margin-top:12px">${n ? 'زوّد واحدة' : 'أضف للسلة'}</button>
+        ${cartCount() ? `<button class="btn wide" data-cart="1" style="margin-top:10px">اعرض السلة (${cartCount()})</button>` : ''}
+        <p class="tiny">السعر والوحدة من كتالوج المحل. الدفع عند الاستلام.</p>
+      </div>
+    </div>
+  </div>`;
+}
+
+function screenMyOrders() {
+  const list = myOrders();
+  return `
+  <div class="wrap narrow">
+    <button class="back" data-go="cust">‹ رجوع للأصناف</button>
+    <h1 class="q" style="margin:4px 0 12px">طلباتي</h1>
+    ${list.length ? list.map(o => `<button class="card mo" data-openorder="${esc(o.code)}" data-tail="${esc(o.tail || '')}">
+        <span class="ohead"><b>${esc(o.code)}</b><span class="ago">${timeAgo(o.at)}</span></span>
+        <span class="mo-sum">${esc(o.summary || '')}</span>
+        <span class="mo-go">اعرض حالة الطلب ›</span>
+      </button>`).join('') : '<div class="empty">لسه ماعملتش طلب من الجهاز ده</div>'}
+    <div class="card" style="margin-top:14px">
+      <h3 class="h3">دوّر على طلب بكوده</h3>
+      <div class="grid2" style="margin-top:10px">
+        <div class="field"><label>كود الطلب</label><input id="findCode" placeholder="B-123456" inputmode="text"></div>
+        <div class="field"><label>آخر ٤ أرقام من تليفونك</label><input id="findTail" inputmode="numeric" maxlength="4" placeholder="1234"></div>
+      </div>
+      <button class="btn primary wide" id="findOrder" style="margin-top:12px">اعرض الطلب</button>
+      <p class="tiny">من غير حساب ولا تسجيل دخول — الكود وآخر ٤ أرقام بس.</p>
+    </div>
+  </div>`;
+}
+
+function screenAbout() {
+  return `
+  <div class="wrap narrow">
+    <button class="back" data-go="cust">‹ رجوع للأصناف</button>
+    <div class="about-card">
+      <img class="about-logo" src="logo-full.webp" alt="بازار — بشري">
+      <p class="about-slogan">كل اللي ناقصك، على بابك</p>
+      <div class="lrow"><span>المحل</span><b>${esc(SET.shop_name)}</b></div>
+      ${SET.shop_phone ? `<div class="lrow"><span>التليفون</span><b dir="ltr">${esc(SET.shop_phone)}</b></div>` : ''}
+      <div class="lrow"><span>النسخة</span><b>${esc(APP_VERSION)}</b></div>
+      ${window.__LOCAL ? '<p class="tiny">نسخة معاينة محلية — بيانات الطلبات على الجهاز ده بس.</p>' : ''}
+      <p class="tiny">بتطلب من غير حساب. بتتابع طلبك بكود الطلب وآخر ٤ أرقام من تليفونك.</p>
+      <div class="trust">
+        <div class="tr"><span class="tr-ico">${ICO.lock}</span><b>آمن وموثوق</b></div>
+        <div class="tr"><span class="tr-ico">${ICO.bike}</span><b>تجربة سريعة</b></div>
+        <div class="tr"><span class="tr-ico">${ICO.chart}</span><b>أسعار مميزة</b></div>
+      </div>
+    </div>
   </div>`;
 }
 
@@ -501,9 +652,12 @@ async function render() {
   const app = $('#app');
   if (route === 'login') app.innerHTML = screenLogin();
   else if (route === 'cust') { window.__PRODS = await API.products(); app.innerHTML = screenCust(); }
-  else if (route === 'track') { const o = await API.order(lastOrderId); app.innerHTML = o ? screenTrack(o) : '<div class="empty">الطلب مش موجود</div>'; }
+  else if (route === 'track') { const o = trackOrder || (lastOrderId ? await API.order(lastOrderId) : null); app.innerHTML = o ? screenTrack(o) : '<div class="empty">الطلب مش موجود</div>'; }
+  else if (route === 'prod') { window.__PRODS = await API.products(); app.innerHTML = screenProd(); }
+  else if (route === 'myorders') { app.innerHTML = screenMyOrders(); }
   else if (route === 'sup') { app.innerHTML = screenSup(); await paintSup(); }
   else if (route === 'drv') { app.innerHTML = screenDrv(); await paintDrv(); }
+  else if (route === 'about') { app.innerHTML = screenAbout(); }
   else app.innerHTML = screenCust();
   if (route === 'cust') paintCartState();
   if (cartOpen) paintCartSheet();
@@ -613,12 +767,14 @@ async function paintSup() {
         <div class="field"><label>السعر</label><input id="pPrice" type="number" step="0.5" inputmode="decimal" placeholder="0"></div>
         <div class="field"><label>الوحدة</label><input id="pUnit" placeholder="علبة / كجم / كيس"></div>
         <div class="field"><label>القسم</label><input id="pCat" placeholder="بقالة"></div>
+        <div class="field"><label>سعر عرض (اختياري)</label><input id="pOffer" type="number" step="0.5" inputmode="decimal" placeholder="سيبه فاضي لو مفيش عرض"></div>
       </div>
       <button class="btn primary" id="pAdd" style="margin-top:12px">أضف الصنف</button>
       <div class="plist" style="margin-top:14px">
         ${prods.map(p => `<div class="prow2 ${p.active ? '' : 'off'}">
           <span class="pn">${esc(p.name)}</span>
           <input class="pinput" type="number" step="0.5" inputmode="decimal" value="${esc(String(p.price))}" data-price="${esc(p.id)}">
+          <input class="pinput offer" type="number" step="0.5" inputmode="decimal" placeholder="سعر عرض" value="${p.offer_price == null ? '' : esc(String(p.offer_price))}" data-offer="${esc(p.id)}">
           <button class="btn sm" data-saveprod="${p.id}">حفظ</button>
           <button class="btn sm ${p.active ? 'ghost' : 'primary'}" data-toggleprod="${p.id}">${p.active ? 'اخفيه' : 'شغّله'}</button>
         </div>`).join('')}
@@ -687,6 +843,22 @@ function paintCartSheet() {
         <b class="ci-l">${money(i.price * i.qty)}</b>
       </div>`).join('') : '<div class="empty">السلة فاضية</div>'}
       ${cart.length ? `
+      ${reviewOpen && draft ? `
+      <div class="review">
+        <h3 class="h3">راجع طلبك</h3>
+        <div class="rv-row"><span>الاسم</span><b>${esc(draft.name)}</b></div>
+        <div class="rv-row"><span>التليفون</span><b dir="ltr">${esc(draft.phone)}</b></div>
+        <div class="rv-row"><span>العنوان</span><b>${esc(draft.address)}</b></div>
+        ${draft.note ? `<div class="rv-row"><span>ملاحظات</span><b>${esc(draft.note)}</b></div>` : ''}
+        <div class="rv-row"><span>عدد الأصناف</span><b>${cart.length}</b></div>
+        <div class="rv-row"><span>طريقة الدفع</span><b>عند الاستلام — كاش</b></div>
+        <div class="lrow tot" style="margin-top:12px"><span>الإجمالي</span><b>${money(cartTotal())} ج.م</b></div>
+        ${SET.free_delivery === 'on' ? '<div class="lrow small"><span>التوصيل</span><b>مجاني</b></div>' : ''}
+        <button class="btn primary wide" id="confirmOrder" style="margin-top:12px">أكد وابعت الطلب</button>
+        <button class="btn wide" id="editOrder" style="margin-top:10px">تعديل البيانات</button>
+        <p class="tiny" style="margin:10px 0 0">بالضغط على «أكد وابعت» الطلب بيتسجل عند المحل ومش بيتلغى من التطبيق — كلم المحل لو عايز تغيّره.</p>
+      </div>
+      ` : `
       <div class="grid2" style="margin-top:14px">
         <div class="field"><label>اسمك</label><input id="cName" placeholder="الاسم" value="${esc(LAST.name || '')}"></div>
         <div class="field"><label>تليفونك</label><input id="cPhone" inputmode="tel" placeholder="01xxxxxxxxx" value="${esc(LAST.phone || '')}"></div>
@@ -695,7 +867,7 @@ function paintCartSheet() {
       <div class="field" style="margin-top:10px"><label>ملاحظات (اختياري)</label><input id="cNote" placeholder="مثال: من غير شطة"></div>
       <div class="lrow tot" style="margin-top:14px"><span>الإجمالي</span><b>${money(cartTotal())} ج.م</b></div>
       ${SET.free_delivery === 'on' ? '<div class="lrow small"><span>التوصيل</span><b>مجاني</b></div>' : ''}
-      <button class="btn primary wide" id="placeOrder" style="margin-top:12px">أكد الطلب</button>
+      <button class="btn primary wide" id="placeOrder" style="margin-top:12px">راجع الطلب</button>`}
       ` : '<button class="btn wide" data-cart-close="1">ارجع للأصناف</button>'}
     </div>`;
 }
@@ -711,16 +883,25 @@ function paintCartState() {
   }
 }
 
-async function placeOrder() {
+/* بيقرا الفورم ويتأكد منه. بيرجّع البيانات أو null لو فيه حاجة ناقصة */
+function collectDraft() {
   const name = ($('#cName') || {}).value || '';
   const phone = ($('#cPhone') || {}).value || '';
   const addr = ($('#cAddr') || {}).value || '';
   const note = ($('#cNote') || {}).value || '';
-  if (!cart.length) return;
-  if (!name.trim()) { toast('اكتب اسمك'); return; }
+  if (!cart.length) return null;
+  if (!name.trim()) { toast('اكتب اسمك'); return null; }
   const ph = phone.replace(/\D/g, '');
-  if (ph.length < 10) { toast('اكتب رقم تليفون صح'); return; }
-  if (!addr.trim()) { toast('اكتب العنوان'); return; }
+  if (ph.length < 10) { toast('اكتب رقم تليفون صح'); return null; }
+  if (!addr.trim()) { toast('اكتب العنوان'); return null; }
+  return { name: name.trim(), phone: ph, address: addr.trim(), note: note.trim() };
+}
+
+async function placeOrder() {
+  const d = draft || collectDraft();
+  if (!d) return;
+  const name = d.name, ph = d.phone, addr = d.address, note = d.note;
+  if (!cart.length) return;
   const items = cart.map(i => ({
     product_id: i.pid, name: i.name, price: i.price, qty: i.qty, unit: i.unit,
     line_total: Math.round(i.price * i.qty * 100) / 100
@@ -743,9 +924,17 @@ async function placeOrder() {
   }
   saveLastOrder(cart.map(i => ({ pid: i.pid, qty: i.qty })));
   try { localStorage.setItem('beshry_last_cust', JSON.stringify({ name: name.trim(), phone: ph })); } catch (e) {}
-  LAST = { name: name.trim(), phone: ph };
-  cart = []; saveCart(); closeCart();
+  LAST = { name: name.trim(), phone: ph, address: addr.trim() };
+  rememberOrder({ code: order.code, tail: ph.slice(-4), at: new Date().toISOString(),
+                  summary: items.map(i => qty(i.qty) + '× ' + i.name).join(' · ') + ' — ' + money(order.total) + ' ج.م' });
+  cart = []; saveCart(); closeCart(); reviewOpen = false; draft = null;
   lastOrderId = order.id;
+  let full = null;
+  try { full = await API.track(order.code, ph.slice(-4)); } catch (e) { full = null; }
+  trackOrder = full || { id: order.id, code: order.code, status: 'new', total: order.total,
+                         address: addr, customer_name: name, customer_phone: ph,
+                         delivery_free: SET.free_delivery === 'on',
+                         items: items.map(i => ({ name: i.name, qty: i.qty, line_total: i.line_total })) };
   let waOpened = false;
   try { const w = window.open(waLink(order, items), '_blank'); waOpened = !!w; } catch (e) { waOpened = false; }
   waBlocked = !waOpened;
@@ -817,7 +1006,28 @@ document.addEventListener('click', async e => {
     await paintDrv();
     return;
   }
-  if (t.id === 'placeOrder') { placeOrder(); return; }
+  if (t.id === 'placeOrder') { const d = collectDraft(); if (d) { draft = d; reviewOpen = true; paintCartSheet(); } return; }
+  if (t.id === 'confirmOrder') { placeOrder(); return; }
+  if (t.id === 'editOrder') { reviewOpen = false; paintCartSheet(); return; }
+  const prodEl = t.closest('[data-prod]');
+  if (prodEl) { prodId = prodEl.dataset.prod; go('prod'); return; }
+  const mo = t.closest('[data-openorder]');
+  if (mo) {
+    toast('بندوّر على الطلب…');
+    let o = null;
+    try { o = await API.track(mo.dataset.openorder, mo.dataset.tail || ''); } catch (e) { o = null; }
+    if (!o) { toast('مش لاقيين الطلب — جرّب الكود وآخر ٤ أرقام'); return; }
+    trackOrder = o; lastOrderId = o.id; go('track'); return;
+  }
+  if (t.id === 'findOrder') {
+    const c = ($('#findCode') || {}).value || '';
+    const tl = ($('#findTail') || {}).value || '';
+    if (!c.trim() || String(tl).replace(/\D/g, '').length !== 4) { toast('اكتب الكود وآخر ٤ أرقام'); return; }
+    let o = null;
+    try { o = await API.track(c, tl); } catch (e) { o = null; }
+    if (!o) { toast('مفيش طلب بالكود ده'); return; }
+    trackOrder = o; lastOrderId = o.id; go('track'); return;
+  }
   if (t.id === 'forgotBtn') { loginMode = 'recover'; render(); return; }
   if (t.id === 'rcSave') {
     const rec = normRecovery(($('#rcCode').value || ''));
@@ -923,7 +1133,12 @@ document.addEventListener('click', async e => {
     const inp = document.querySelector('[data-price="' + id + '"]');
     const v = parseFloat(inp.value);
     if (!(v >= 0)) { toast('اكتب سعر صح'); return; }
-    await API.updateProduct(id, { price: Math.round(v * 100) / 100 });
+    const offInp = document.querySelector('[data-offer="' + id + '"]');
+    const offRaw = offInp ? String(offInp.value).trim() : '';
+    const off = offRaw === '' ? null : parseFloat(offRaw);
+    if (off != null && !(off >= 0)) { toast('سعر العرض مش رقم صح'); return; }
+    if (off != null && off >= v) { toast('سعر العرض لازم يكون أقل من السعر — أو سيبه فاضي'); return; }
+    await API.updateProduct(id, { price: Math.round(v * 100) / 100, offer_price: off == null ? '' : Math.round(off * 100) / 100 });
     await paintSup();
     return;
   }
@@ -942,7 +1157,9 @@ document.addEventListener('click', async e => {
     const un = ($('#pUnit').value || '').trim() || 'قطعة';
     const ct = ($('#pCat').value || '').trim() || 'بقالة';
     if (!nm || !(pr >= 0)) { toast('اكتب اسم الصنف والسعر'); return; }
-    await API.addProduct({ name: nm, price: Math.round(pr * 100) / 100, unit: un, cat: ct });
+    const offA = parseFloat(($('#pOffer').value || '').replace(',', '.'));
+    await API.addProduct({ name: nm, price: Math.round(pr * 100) / 100, unit: un, cat: ct,
+                           offer_price: (isFinite(offA) && offA > 0 && offA < pr) ? Math.round(offA * 100) / 100 : '' });
     await paintSup();
     return;
   }

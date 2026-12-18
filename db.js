@@ -146,12 +146,10 @@ function sbOrderRow(o) {
 }
 
 const SB = {
-  async exportJSON() { if (SB_ON && !LOCAL_MODE) return SB.exportJSON();
-    const out = { orders: await SB.orders({}), drivers: await SB.allDrivers(), products: await SB.allProducts() };
+  async exportJSON() { const out = { orders: await SB.orders({}), drivers: await SB.allDrivers(), products: await SB.allProducts() };
     return JSON.stringify(out, null, 1);
   },
-  async settings() { if (SB_ON && !LOCAL_MODE) { const v = await SB.settings(); if (v) return v; }
-    const st = await sbRpc('supervisor_state', {});
+  async settings() { const st = await sbRpc('supervisor_state', {});
     return {
       shop_name: st.shop_name || '', shop_phone: st.shop_phone || '',
       supervisor_name: st.name || '', supervisor_phone: '',
@@ -162,8 +160,7 @@ const SB = {
       free_delivery_note: st.free_delivery_note || ''
     };
   },
-  async saveSettings(patch) { if (SB_ON && !LOCAL_MODE) return SB.saveSettings(patch);
-    const p = {};
+  async saveSettings(patch) { const p = {};
     if ('shop_name' in patch) p.shop_name = patch.shop_name;
     if ('shop_phone' in patch) p.shop_phone = patch.shop_phone;
     if ('free_delivery' in patch) p.free_delivery = patch.free_delivery === 'on';
@@ -172,64 +169,65 @@ const SB = {
     await sbRpc('supervisor_save_settings', { p_token: sbToken(), p: p });
     return SB.settings();
   },
-  async products() { if (SB_ON && !LOCAL_MODE) { const v = await SB.products(); if (v) return v; }
-    const rows = await sbSelect('products?select=id,name,price,unit,cat,active,sort,img&active=eq.true&order=sort.asc');
-    return rows.map(r => ({ id: r.id, name: r.name, price: Number(r.price) || 0, unit: r.unit || '', cat: r.cat || '', active: true, sort: r.sort || 0, img: r.img || '' }));
+  async products() {
+    /* offer_price اتضاف في تحديث 2026-12-18. لو القاعدة لسه ماعندهاش العمود،
+       بنقرا من غيرها بدل ما التطبيق كله يرجع محلي. */
+    let rows;
+    try { rows = await sbSelect('products?select=id,name,price,offer_price,unit,cat,active,sort,img&active=eq.true&order=sort.asc'); }
+    catch (e) { rows = await sbSelect('products?select=id,name,price,unit,cat,active,sort,img&active=eq.true&order=sort.asc'); }
+    return rows.map(r => ({ id: r.id, name: r.name, price: Number(r.price) || 0, offer_price: r.offer_price == null ? null : Number(r.offer_price), unit: r.unit || '', cat: r.cat || '', active: true, sort: r.sort || 0, img: r.img || '' }));
   },
-  async allProducts() { if (SB_ON && !LOCAL_MODE) { const v = await SB.allProducts(); if (v) return v; }
-    const t = sbToken();
+  async allProducts() { const t = sbToken();
     if (t) {
       try {
         const rows = await sbRpc('supervisor_products', { p_token: t });
-        if (rows) return rows.map(r => ({ id: r.id, name: r.name, price: Number(r.price) || 0, unit: r.unit || '', cat: r.cat || '', active: !!r.active, sort: r.sort || 0, img: r.img || '' }));
+        if (rows) return rows.map(r => ({ id: r.id, name: r.name, price: Number(r.price) || 0, offer_price: r.offer_price == null ? null : Number(r.offer_price), unit: r.unit || '', cat: r.cat || '', active: !!r.active, sort: r.sort || 0, img: r.img || '' }));
       } catch (e) {}
     }
     try {
-      const rows = await sbSelect('products?select=id,name,price,unit,cat,active,sort,img&order=sort.asc');
-      if (rows && rows.length) return rows.map(r => ({ id: r.id, name: r.name, price: Number(r.price) || 0, unit: r.unit || '', cat: r.cat || '', active: !!r.active, sort: r.sort || 0, img: r.img || '' }));
+      let rows;
+      try { rows = await sbSelect('products?select=id,name,price,offer_price,unit,cat,active,sort,img&order=sort.asc'); }
+      catch (e) { rows = await sbSelect('products?select=id,name,price,unit,cat,active,sort,img&order=sort.asc'); }
+      if (rows && rows.length) return rows.map(r => ({ id: r.id, name: r.name, price: Number(r.price) || 0, offer_price: r.offer_price == null ? null : Number(r.offer_price), unit: r.unit || '', cat: r.cat || '', active: !!r.active, sort: r.sort || 0, img: r.img || '' }));
     } catch (e) { console.warn('beshry: supabase products unavailable, using the local catalogue'); }
     return null;
+  },
+  async track(code, tail) {
+    return await sbRpc('order_track', { p_code: String(code || '').trim(), p_phone_tail: String(tail || '').replace(/\D/g, '').slice(-4) });
   },
   async priceLog() {
     try { return (await sbRpc('supervisor_price_log', { p_token: sbToken() })) || []; }
     catch (e) { return []; }
   },
-  async updateProduct(id, patch) { if (SB_ON && !LOCAL_MODE) return SB.updateProduct(id, patch);
-    await sbRpc('supervisor_upsert_product', { p_token: sbToken(), p: Object.assign({ id: id }, patch) });
+  async updateProduct(id, patch) { await sbRpc('supervisor_upsert_product', { p_token: sbToken(), p: Object.assign({ id: id }, patch) });
     const all = await SB.allProducts();
     return all.find(x => x.id === id) || null;
   },
-  async addProduct(row) { if (SB_ON && !LOCAL_MODE) return SB.addProduct(row);
-    const r = await sbRpc('supervisor_upsert_product', { p_token: sbToken(), p: { name: row.name, price: row.price, cat: row.cat, unit: row.unit, sort: row.sort || 0 } });
+  async addProduct(row) { const r = await sbRpc('supervisor_upsert_product', { p_token: sbToken(), p: { name: row.name, price: row.price, cat: row.cat, unit: row.unit, sort: row.sort || 0 } });
     return { id: r.id, name: row.name, price: row.price, cat: row.cat, unit: row.unit, active: true };
   },
-  async drivers() { if (SB_ON && !LOCAL_MODE) return SB.drivers(); return (await SB.allDrivers()).filter(d => d.active); },
-  async allDrivers() { if (SB_ON && !LOCAL_MODE) return SB.allDrivers();
-    const rows = await sbRpc('supervisor_drivers', { p_token: sbToken() });
+  async drivers() { return (await SB.allDrivers()).filter(d => d.active); },
+  async allDrivers() { const rows = await sbRpc('supervisor_drivers', { p_token: sbToken() });
     return (rows || []).map(d => ({ id: d.id, name: d.name, phone: d.phone || '', active: !!d.active, code_hash: d.has_code ? 'sb' : null, must_change: !!d.must_change, last_login_at: d.last_login_at }));
   },
-  async setDriverActive(id, active) { if (SB_ON && !LOCAL_MODE) return SB.setDriverActive(id, active); await sbRpc('supervisor_set_driver', { p_token: sbToken(), p_id: id, p: { active: !!active } }); return { id: id, active: !!active }; },
-  async setDriverPhone(id, phone) { if (SB_ON && !LOCAL_MODE) return SB.setDriverPhone(id, phone); await sbRpc('supervisor_set_driver', { p_token: sbToken(), p_id: id, p: { phone: phone } }); return { id: id, phone: phone }; },
-  async setDriverTempCode(id, code) { if (SB_ON && !LOCAL_MODE) return SB.setDriverTempCode(id, code); await sbRpc('supervisor_set_driver', { p_token: sbToken(), p_id: id, p: { temp_code: code } }); return { id: id }; },
-  async addDriver(row) { if (SB_ON && !LOCAL_MODE) return SB.addDriver(row);
-    const r = await sbRpc('supervisor_add_driver', { p_token: sbToken(), p_name: row.name, p_phone: row.phone, p_temp_code: row.code });
+  async setDriverActive(id, active) { await sbRpc('supervisor_set_driver', { p_token: sbToken(), p_id: id, p: { active: !!active } }); return { id: id, active: !!active }; },
+  async setDriverPhone(id, phone) { await sbRpc('supervisor_set_driver', { p_token: sbToken(), p_id: id, p: { phone: phone } }); return { id: id, phone: phone }; },
+  async setDriverTempCode(id, code) { await sbRpc('supervisor_set_driver', { p_token: sbToken(), p_id: id, p: { temp_code: code } }); return { id: id }; },
+  async addDriver(row) { const r = await sbRpc('supervisor_add_driver', { p_token: sbToken(), p_name: row.name, p_phone: row.phone, p_temp_code: row.code });
     return { id: r.id, name: row.name, phone: row.phone, active: true, must_change: true };
   },
-  async driverByCode(code) { if (SB_ON && !LOCAL_MODE) return SB.driverByCode(code);
-    try {
+  async driverByCode(code) { try {
       const r = await sbRpc('driver_login', { p_code: code });
       sbSaveSession(r.token, 'driver');
       return { id: r.id, name: r.name, must_change: !!r.must_change, code_hash: 'sb' };
     } catch (e) { return null; }
   },
-  async driver(id) { if (SB_ON && !LOCAL_MODE) return SB.driver(id); return (await SB.allDrivers()).find(d => d.id === id) || null; },
-  async driverCodeHashes() { if (SB_ON && !LOCAL_MODE) return SB.driverCodeHashes(); return []; },
-  async setDriverCode(id, code) { if (SB_ON && !LOCAL_MODE) return SB.setDriverCode(id, code);
-    const r = await sbRpc('driver_set_code', { p_token: sbToken(), p_new: code });
+  async driver(id) { return (await SB.allDrivers()).find(d => d.id === id) || null; },
+  async driverCodeHashes() { return []; },
+  async setDriverCode(id, code) { const r = await sbRpc('driver_set_code', { p_token: sbToken(), p_new: code });
     return (r && r.ok) ? { id: id, must_change: false } : null;
   },
-  async supervisorByCode(code) { if (SB_ON && !LOCAL_MODE) return SB.supervisorByCode(code);
-    try {
+  async supervisorByCode(code) { try {
       const r = await sbRpc('supervisor_login', { p_code: code });
       sbSaveSession(r.token, 'supervisor');
       return true;
@@ -238,9 +236,8 @@ const SB = {
       return false;
     }
   },
-  async supervisorHasCode() { if (SB_ON && !LOCAL_MODE) return SB.supervisorHasCode(); return !!(await SB.settings()).supervisor_code_hash; },
-  async setSupervisorCode(code, recovery) { if (SB_ON && !LOCAL_MODE) return SB.setSupervisorCode(code, recovery);
-    const t = sbToken();
+  async supervisorHasCode() { return !!(await SB.settings()).supervisor_code_hash; },
+  async setSupervisorCode(code, recovery) { const t = sbToken();
     if (t && SB_ROLE === 'supervisor') {
       await sbRpc('supervisor_change_code', { p_token: t, p_new: code, p_recovery_new: recovery });
     } else if (SB_PENDING_RECOVERY) {
@@ -253,10 +250,9 @@ const SB = {
     }
     return true;
   },
-  async setSupervisorRecovery(rec) { if (SB_ON && !LOCAL_MODE) return SB.setSupervisorRecovery(rec); return true; },
-  async checkSupervisorRecovery(rec) { if (SB_ON && !LOCAL_MODE) return SB.checkSupervisorRecovery(rec); SB_PENDING_RECOVERY = rec; return true; },
-  async createOrder(order, items) { if (SB_ON && !LOCAL_MODE) return SB.createOrder(order, items);
-    const r = await sbRpc('order_create', { p_order: order, p_items: items.map(i => ({ product_id: i.product_id, qty: i.qty })) });
+  async setSupervisorRecovery(rec) { return true; },
+  async checkSupervisorRecovery(rec) { SB_PENDING_RECOVERY = rec; return true; },
+  async createOrder(order, items) { const r = await sbRpc('order_create', { p_order: order, p_items: items.map(i => ({ product_id: i.product_id, qty: i.qty })) });
     const row = {
       id: r.id, code: r.code, total: Number(r.total) || 0, status: 'new',
       customer_name: order.customer_name, customer_phone: order.customer_phone,
@@ -267,8 +263,7 @@ const SB = {
     SB_CACHE.orders = [row].concat(SB_CACHE.orders);
     return row;
   },
-  async orders(filter) { if (SB_ON && !LOCAL_MODE) return SB.orders(filter);
-    const t = sbToken();
+  async orders(filter) { const t = sbToken();
     const rows = (SB_ROLE === 'driver')
       ? ((await sbRpc('driver_orders', { p_token: t })) || [])
       : ((await sbRpc('supervisor_orders', { p_token: t, p_status: null })) || []);
@@ -279,13 +274,11 @@ const SB = {
     SB_CACHE.orders = list;
     return list;
   },
-  async order(id) { if (SB_ON && !LOCAL_MODE) return SB.order(id);
-    const hit = SB_CACHE.orders.find(o => o.id === id);
+  async order(id) { const hit = SB_CACHE.orders.find(o => o.id === id);
     if (hit) return hit;
     try { const l = await SB.orders({}); return l.find(o => o.id === id) || null; } catch (e) { return null; }
   },
-  async updateOrder(id, patch) { if (SB_ON && !LOCAL_MODE) return SB.updateOrder(id, patch);
-    const t = sbToken();
+  async updateOrder(id, patch) { const t = sbToken();
     if (patch && patch.driver_id) await sbRpc('supervisor_assign', { p_token: t, p_order: id, p_driver: patch.driver_id });
     if (patch && patch.status === 'canceled') await sbRpc('supervisor_set_order_status', { p_token: t, p_order: id, p_status: 'canceled' });
     if (patch && (patch.status === 'onway' || patch.status === 'done')) await sbRpc('driver_set_status', { p_token: t, p_order: id, p_status: patch.status });
@@ -294,6 +287,7 @@ const SB = {
     return hit || { id: id };
   }
 };
+
 sbLoadSession();
 
 const API = {
@@ -331,6 +325,12 @@ const API = {
     return p;
   },
 
+  async track(code, tail) {
+    const c = String(code || '').trim().toUpperCase(), t = String(tail || '').replace(/\D/g, '').slice(-4);
+    const o = dbLoad().orders.find(x => String(x.code).toUpperCase() === c && String(x.customer_phone || '').replace(/\D/g, '').slice(-4) === t);
+    return o ? { id: o.id, code: o.code, status: o.status, total: o.total, address: o.address, created_at: o.created_at,
+                 items: (o.items || []).map(i => ({ name: i.name, qty: i.qty, line_total: i.line_total })) } : null;
+  },
   async priceLog() {
     if (SB_ON) return SB.priceLog();
     const d = dbLoad();
@@ -474,3 +474,24 @@ function timeAgo(iso) {
   return 'قبل ' + Math.round(h / 24) + ' يوم';
 }
 function waLink(phone, text) { return 'https://wa.me/2' + String(phone).replace(/\D/g, '').replace(/^20/, '').replace(/^0/, '') + (text ? '?text=' + encodeURIComponent(text) : ''); }
+
+/* ------------------------------------------------------------
+   التوجيه: API هي الواجهة اللي الشاشات بتنادي عليها.
+   لو القاعدة متاحة (SB_ON && !LOCAL_MODE) كل نداء يروح لطبقة سوبابيز،
+   وإلا يفضل على التخزين المحلي. الغلاف ده هو المكان الوحيد اللي بيقرر.
+   ------------------------------------------------------------ */
+(function routeToSupabase() {
+  var NAMES = ['exportJSON','settings','saveSettings','products','allProducts','priceLog',
+    'updateProduct','addProduct','drivers','allDrivers','setDriverActive','setDriverPhone',
+    'setDriverTempCode','addDriver','driverByCode','driver','driverCodeHashes','setDriverCode',
+    'supervisorByCode','supervisorHasCode','setSupervisorCode','setSupervisorRecovery',
+    'checkSupervisorRecovery','createOrder','orders','order','updateOrder','track'];
+  NAMES.forEach(function (k) {
+    var local = API[k], remote = SB[k];
+    if (typeof local !== 'function' || typeof remote !== 'function') return;
+    API[k] = function () {
+      if (SB_ON && !LOCAL_MODE) return remote.apply(SB, arguments);
+      return local.apply(API, arguments);
+    };
+  });
+})();
