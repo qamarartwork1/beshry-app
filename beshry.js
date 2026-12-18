@@ -24,7 +24,7 @@ let prodId = null;        // الصنف المفتوح في شاشة التفا�
 let reviewOpen = false;   // خطوة مراجعة الطلب قبل الإرسال
 let draft = null;         // بيانات الفورم بين المراجعة والإرسال
 let trackOrder = null;    // الطلب المعروض في شاشة التتبع
-let preview = false;      // معاينة الطيار من لوحة المشرف — قراءة بس   // آخر بيانات كتبها العميل في الفورم، عشان الفورم يفتكرها — مش حساب ولا تسجيل دخول
+// آخر بيانات كتبها العميل في الفورم، عشان الفورم يفتكرها — مش حساب ولا تسجيل دخول
 
 
 const ICO = {
@@ -262,7 +262,6 @@ const SKYLINE = `<svg class="skyline" viewBox="0 0 390 74" preserveAspectRatio="
 function hdrSkyline() { return SKYLINE; }
 
 function go(r) {
-  if (r !== 'drv') preview = false;
   if (r !== route) seenOrders = null;
   route = r; render(); window.scrollTo(0, 0);
   if (r === 'sup' || r === 'drv') startPolling(); else stopPolling();
@@ -614,7 +613,6 @@ function screenSup() {
             <b class="hdr-name">${esc((session && session.name) || 'لوحة المشرف')}</b>
             <span class="hdr-slogan">لوحة المشرف — ${esc(SET.shop_name)}</span>
           </div>
-          <button class="hdr-out" data-preview="1">معاينة كطيار</button>
           <button class="hdr-out" data-logout="1">خروج</button>
         </div>
       </header>
@@ -705,7 +703,6 @@ function screenAbout() {
 function screenDrv() {
   return `
   <div class="wrap">
-    ${preview ? '<div class="prevbar"><span>معاينة — إنت مش طيار</span><button class="prev-exit" data-exitprev="1">رجوع للمشرف</button></div>' : ''}
     <div class="hdrbar">
       <header class="hdr sm">
         <div class="hdr-lock">
@@ -807,18 +804,24 @@ async function paintSup() {
     return;
   }
   if (ui.supTab === 'drivers') {
-    const drivers = await API.drivers();
+    let allDrv = null;
+    try { allDrv = await API.allDrivers(); } catch (e) { allDrv = null; }
+    if (allDrv === null) {
+      /* القايمة من القاعدة بس — لو القاعدة ما ردّتش، بنقولها صريح بدل ما نرسم أي حاجة من الجهاز */
+      body.innerHTML = '<div class="empty">مفيش اتصال بالقاعدة — قايمة الطيارين مش هتتقرا من الجهاز</div>';
+      return;
+    }
     body.innerHTML = `
       <div class="card" style="margin-top:12px">
         <div class="grid2">
-          <div class="field"><label>اسم الطيار</label><input id="dName" placeholder="مثال: محمود"></div>
+          <div class="field"><label>اسم الطيار</label><input id="dName" placeholder="اسم الطيار"></div>
           <div class="field"><label>تليفونه</label><input id="dPhone" inputmode="tel" placeholder="01xxxxxxxxx"></div>
           <div class="field"><label>كود مؤقت (4 أرقام)</label><input id="dCode" inputmode="numeric" maxlength="4" placeholder="اختار 4 أرقام"></div>
           <button class="btn primary" id="dAdd">أضف طيار</button>
         </div>
       </div>
       <div class="list" style="margin-top:12px">
-        ${(await API.allDrivers()).map(d => `<div class="card drvrow">
+        ${allDrv.map(d => `<div class="card drvrow">
           <div class="drvwho"><b>${esc(d.name)}</b>${d.phone ? `<span dir="ltr">${esc(d.phone)}</span>` : `<span>مفيش رقم لسه</span>`}</div>
           <div class="drvacts">
             ${d.phone ? '' : `<input class="pinput" inputmode="tel" placeholder="رقم الطيار" data-drv-phone-input="${d.id}"><button class="btn sm" data-drv-phone="${d.id}">احفظ الرقم</button>`}
@@ -903,7 +906,7 @@ async function paintSup() {
 async function paintDrv() {
   const body = $('#drvBody');
   if (!body || !session) return;
-  const mine = preview ? await API.orders({}) : await API.orders({ driver_id: session.id });
+  const mine = await API.orders({ driver_id: session.id });
   const active = mine.filter(o => o.status === 'assigned' || o.status === 'onway');
   const done = mine.filter(o => o.status === 'done');
   body.innerHTML = `
@@ -921,10 +924,8 @@ async function paintDrv() {
           <a class="btn sm ghost" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.address)}" target="_blank" rel="noopener">الخريطة</a>
           <a class="btn sm ghost" href="tel:${esc(o.customer_phone)}">اتصل</a>
           <a class="btn sm ghost" href="${waChat(o.customer_phone, 'أهلاً، أنا طيار ' + (SET.shop_name || '') + ' ومعايا طلبك ' + o.code)}" target="_blank" rel="noopener">واتساب</a>
-          ${preview
-            ? `<button class="btn sm primary" disabled>${o.status === 'assigned' ? 'استلمت من المحل' : 'سلّمت'}</button>`
-            : (o.status === 'assigned' ? `<button class="btn sm primary" data-drv="onway" data-id="${o.id}">استلمت من المحل</button>`
-            : `<button class="btn sm primary" data-drv="done" data-id="${o.id}">سلّمت</button>`)}
+          ${o.status === 'assigned' ? `<button class="btn sm primary" data-drv="onway" data-id="${o.id}">استلمت من المحل</button>`
+            : `<button class="btn sm primary" data-drv="done" data-id="${o.id}">سلّمت</button>`}
         </div>
       </div>`;
     }).join('') : '<div class="empty">مفيش طلبات عليك دلوقتي — أول ما المشرف يسندلك طلب هيظهر هنا</div>'}
@@ -1084,9 +1085,7 @@ document.addEventListener('click', async e => {
     return;
   }
   if (t.id === 'retryBtn') { location.reload(); return; }
-  if (t.closest('[data-logout]')) { preview = false; clearSession(); ui.supTab = 'orders'; ui.filter = 'all'; go('cust'); return; }
-  if (t.closest('[data-preview]')) { preview = true; route = 'drv'; render(); window.scrollTo(0, 0); startPolling(); return; }
-  if (t.closest('[data-exitprev]')) { preview = false; route = 'sup'; render(); window.scrollTo(0, 0); return; }
+  if (t.closest('[data-logout]')) { clearSession(); ui.supTab = 'orders'; ui.filter = 'all'; go('cust'); return; }
   if (t.closest('[data-cart]')) { openCart(); return; }
   if (t.closest('[data-again]')) { reorderAgain(); return; }
   const asg = t.closest('[data-assign2]');
@@ -1109,7 +1108,6 @@ document.addEventListener('click', async e => {
   const key = t.closest('[data-key]');
   if (key) { pressKey(key.dataset.key); return; }
   const drvBtn = t.closest('[data-drv]');
-  if (drvBtn && preview) { toast('دي معاينة — مفيش أي تغيير على بيانات حقيقية'); return; }
   if (drvBtn) {
     const patch = drvBtn.dataset.drv === 'done'
       ? { status: 'done', delivered_at: new Date().toISOString() }
