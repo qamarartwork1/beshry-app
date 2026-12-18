@@ -840,7 +840,8 @@ function screenOffline() {
       <h1 class="q">مفيش اتصال</h1>
       <p class="sub">التطبيق مش قادر يوصل لبيانات المحل دلوقتي. اتأكد من النت وجرّب تاني.</p>
       <button class="btn primary wide" id="retryBtn" style="margin-top:14px">حاول تاني</button>
-      <p class="tiny">سلة الطلبات اللي على جهازك محفوظة زي ما هي، وهترجع لما الاتصال يرجع.</p>
+      ${SET.shop_phone ? `<a class="btn wide" href="tel:${esc(SET.shop_phone)}" style="margin-top:10px">كلم المحل — ${esc(SET.shop_phone)}</a>` : ''}
+      <p class="tiny">سلة الطلبات اللي على جهازك محفوظة زي ما هي، وهترجع لوحدها لما النت يرجع.</p>
     </div>
   </div>`;
 }
