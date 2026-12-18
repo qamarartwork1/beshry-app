@@ -252,16 +252,16 @@ function rememberOrder(o) {
 const SKYLINE = `<svg class="skyline" viewBox="0 0 390 74" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
   <defs>
     <linearGradient id="sk-far" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#14506B" stop-opacity=".55"/><stop offset="1" stop-color="#0C3445" stop-opacity=".55"/>
+      <stop offset="0" stop-color="#0E3A4C" stop-opacity=".42"/><stop offset="1" stop-color="#0A2A38" stop-opacity=".42"/>
     </linearGradient>
     <linearGradient id="sk-mid" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0F4258"/><stop offset="1" stop-color="#0A2C3B"/>
+      <stop offset="0" stop-color="#0A2E3D"/><stop offset="1" stop-color="#07222E"/>
     </linearGradient>
     <linearGradient id="sk-near" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#08202C"/><stop offset="1" stop-color="#05141D"/>
+      <stop offset="0" stop-color="#08202B"/><stop offset="1" stop-color="#061B29"/>
     </linearGradient>
     <radialGradient id="sk-glow" cx="50%" cy="8%" r="62%">
-      <stop offset="0" stop-color="#D9A514" stop-opacity=".16"/><stop offset="1" stop-color="#D9A514" stop-opacity="0"/>
+      <stop offset="0" stop-color="#D9A514" stop-opacity=".12"/><stop offset="1" stop-color="#D9A514" stop-opacity="0"/>
     </radialGradient>
     <filter id="sk-grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" stitchTiles="stitch"/>
       <feColorMatrix type="matrix" values="0 0 0 0 .82 0 0 0 0 .84 0 0 0 0 .88 0 0 0 .07 0"/></filter>
@@ -289,15 +289,15 @@ const SKYLINE = `<svg class="skyline" viewBox="0 0 390 74" preserveAspectRatio="
     <rect x="348" y="54" width="42" height="20"/>
   </g>
   <g fill="url(#sk-near)">
-    <path d="M262 74v-8h96v8z"/>
-    <path d="M268 66v-9h82v9z"/>
-    <rect x="274" y="57" width="8" height="5"/><rect x="288" y="57" width="8" height="5"/>
-    <rect x="302" y="57" width="8" height="5"/><rect x="316" y="57" width="8" height="5"/>
-    <rect x="330" y="57" width="8" height="5"/>
+    <path d="M268 74v-6h84v6z"/>
+    <path d="M274 68v-7h72v7z"/>
+    <rect x="280" y="57" width="7" height="4"/><rect x="293" y="57" width="7" height="4"/>
+    <rect x="306" y="57" width="7" height="4"/><rect x="319" y="57" width="7" height="4"/>
+    <rect x="332" y="57" width="7" height="4"/>
     <rect x="0" y="70" width="390" height="4"/>
     <rect x="0" y="68" width="390" height="2" opacity=".7"/>
   </g>
-  <rect width="390" height="74" filter="url(#sk-grain)" opacity=".55"/>
+  <rect width="390" height="74" filter="url(#sk-grain)" opacity=".3"/>
 </svg>`;
 
 function hdrSkyline() { return SKYLINE; }
@@ -337,6 +337,13 @@ function storageError(e) {
   };
   const rl = document.getElementById('errReload');
   if (rl) rl.onclick = function () { location.reload(); };
+  if (!window.__onlineHooked) {
+    window.__onlineHooked = true;
+    window.addEventListener('online', function () {
+      /* رجع النت: بنعيد المحاولة لوحدنا بدل ما المستخدم يدوس */
+      if (window.__LOCAL || document.querySelector('.off-card')) setTimeout(function () { location.reload(); }, 600);
+    });
+  }
 }
 
 /* ============================================================
@@ -762,6 +769,21 @@ function screenDrv() {
 }
 
 /* شاشة «مفيش اتصال» — بدل أي شاشة تانية لما القاعدة مش متاحة. مفيش أرقام أصناف ولا أسعار. */
+/* سكيليتون تحميل: نفس شكل الكروت بدل شاشة فاضية */
+function screenSkeleton() {
+  const card = '<div class="sk-card"><div class="sk-img"></div><div class="sk-line"></div><div class="sk-line short"></div><div class="sk-row"><div class="sk-price"></div><div class="sk-btn"></div></div></div>';
+  return `
+  <div class="wrap">
+    <div class="hdrbar"><header class="hdr"><div class="hdr-lock">
+      <img class="hdr-logo" src="logo-eagle.webp" alt="">
+      <div class="hdr-txt"><span class="hdr-wm">${wordmark()}</span><span class="sk-line short" style="margin-top:8px"></span></div>
+    </div></header>${hdrSkyline()}<div class="hdr-rule"></div></div>
+    <div class="sk-search"></div>
+    <div class="sk-chips">${[0,1,2,3].map(() => '<div class="sk-chip"></div>').join('')}</div>
+    <div class="pgrid" style="margin-top:12px">${[0,1,2,3,4,5].map(() => card).join('')}</div>
+  </div>`;
+}
+
 function screenOffline() {
   return `
   <div class="wrap narrow">
@@ -794,7 +816,12 @@ async function render() {
   const app = $('#app');
   if (window.__LOCAL) { app.innerHTML = screenOffline(); return; }
   if (route === 'login') app.innerHTML = screenLogin();
-  else if (route === 'cust') { window.__PRODS = await API.products(); app.innerHTML = screenCust(); }
+  else if (route === 'cust') {
+    if (!window.__PRODS) app.innerHTML = screenSkeleton();
+    try { window.__PRODS = await API.products(); }
+    catch (e) { window.__PRODS = null; app.innerHTML = screenOffline(); return; }
+    app.innerHTML = screenCust();
+  }
   else if (route === 'track') { const o = trackOrder || (lastOrderId ? await API.order(lastOrderId) : null); app.innerHTML = o ? screenTrack(o) : emptyState('receipt', 'الطلب مش موجود', 'اتأكد من الكود وآخر ٤ أرقام من تليفونك'); }
   else if (route === 'prod') { window.__PRODS = await API.products(); app.innerHTML = screenProd(); }
   else if (route === 'myorders') { app.innerHTML = screenMyOrders(); }
@@ -1153,7 +1180,8 @@ document.addEventListener('click', async e => {
   if (t.closest('[data-again]')) { reorderAgain(); return; }
   const asg = t.closest('[data-assign2]');
   if (asg) {
-    await API.updateOrder(asg.dataset.assign2, { driver_id: asg.dataset.drvId, status: 'assigned', assigned_at: new Date().toISOString() });
+    try { await API.updateOrder(asg.dataset.assign2, { driver_id: asg.dataset.drvId, status: 'assigned', assigned_at: new Date().toISOString() }); }
+    catch (e) { toast('الطلب مااتسندش — جرّب تاني'); return; }
     toast('الطلب اتسند للطيار');
     await paintSup();
     return;
@@ -1172,10 +1200,14 @@ document.addEventListener('click', async e => {
   if (key) { pressKey(key.dataset.key); return; }
   const drvBtn = t.closest('[data-drv]');
   if (drvBtn) {
-    const patch = drvBtn.dataset.drv === 'done'
+    const isDone = drvBtn.dataset.drv === 'done';
+    if (isDone && !confirm('متأكد إنك سلّمت الطلب للعميل؟')) return;
+    const patch = isDone
       ? { status: 'done', delivered_at: new Date().toISOString() }
       : { status: 'onway', picked_at: new Date().toISOString() };
-    await API.updateOrder(drvBtn.dataset.id, patch);
+    try { await API.updateOrder(drvBtn.dataset.id, patch); }
+    catch (e) { toast('ما اتحفظش — اتأكد من النت وجرّب تاني'); return; }
+    toast(isDone ? 'تمام — الطلب اتسلّم' : 'تمام — الطلب معاك دلوقتي');
     await paintDrv();
     return;
   }
@@ -1616,6 +1648,8 @@ function cleanupLocalLeftovers() {
 
 async function boot() {
   cleanupLocalLeftovers();
+  /* السكيليتون بيظهر على طول بدل السبلاش الثابت — أول حاجة المستخدم يشوفها */
+  try { const app0 = document.getElementById('app'); if (app0) app0.innerHTML = screenSkeleton(); } catch (e) {}
   try {
     window.__MODE = await API.probe();
     window.__LOCAL = (window.__MODE === 'local');

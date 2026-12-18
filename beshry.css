@@ -64,7 +64,7 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .hdr{background:none;color:var(--bm-cream);position:relative;padding:16px 0 34px}
 .hdr::after{content:none}
 .hdr-lock{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px}
-.hdr-logo{height:56px;width:auto;max-width:150px;object-fit:contain;flex:0 0 auto}
+.hdr-logo{height:52px;width:auto;max-width:150px;object-fit:contain;flex:0 0 auto}
 .hdr-txt{display:flex;flex-direction:column;align-items:stretch;line-height:1.2;min-width:0;text-align:right}
 .hdr-name{font-family:var(--bm-font-display);font-weight:800;font-size:26px;line-height:1.15;letter-spacing:-.2px;color:var(--bm-cream)}
 .hdr-slogan{font-size:13.5px;font-weight:400;color:var(--bm-gray);margin-top:3px}
@@ -549,10 +549,10 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 
 /* الوردمارك في الهيدر — مسارات، مش نص */
 .hdr-wm{display:block;min-width:0}
-.hdr-wm svg{height:26px;width:auto;display:block;color:var(--bm-cream)}
+.hdr-wm svg{height:30px;width:auto;display:block;color:var(--bm-cream)}
 .hdr.sm .hdr-wm svg{height:18px}
 .hdr.center .hdr-wm svg{height:30px}
-@media (max-width:360px){ .hdr-wm svg{height:23px} }
+@media (max-width:360px){ .hdr-wm svg{height:26px} }
 
 /* التابات: مفيش قص ولا تمرير أفقي عند ٣٦٠ */
 .tabs{overflow:hidden}
@@ -588,3 +588,21 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .splash-wordmark{height:34px;width:auto;display:block}
 .splash-logo{height:88px;width:auto}
 @media (max-width:360px){ .splash-wordmark{height:30px} .splash-logo{height:76px} }
+
+/* سكيليتون التحميل — نفس شكل الكروت، حركة خفيفة واحدة */
+.sk-search{height:52px;border-radius:var(--bm-r-md);margin:12px 0 10px}
+.sk-chips{display:flex;gap:8px;overflow:hidden}
+.sk-chip{width:88px;height:96px;border-radius:var(--bm-r-md);flex:0 0 auto}
+.sk-card{background:var(--bm-surface);border:.5px solid var(--bm-line);border-radius:var(--bm-r-lg);padding:12px;
+  display:flex;flex-direction:column;gap:8px}
+.sk-img{aspect-ratio:1/1;border-radius:var(--bm-r-md)}
+.sk-line{height:12px;border-radius:6px;width:100%}
+.sk-line.short{width:60%}
+.sk-row{display:flex;align-items:center;justify-content:space-between;margin-top:auto}
+.sk-price{height:18px;width:64px;border-radius:6px}
+.sk-btn{height:36px;width:36px;border-radius:999px}
+.sk-search,.sk-chip,.sk-img,.sk-line,.sk-price,.sk-btn{
+  background:linear-gradient(90deg,#EBE9E1 25%,#F5F4EE 37%,#EBE9E1 63%);background-size:400% 100%;
+  animation:sk-shine 1.3s ease-in-out infinite}
+@keyframes sk-shine{0%{background-position:100% 50%}100%{background-position:0 50%}}
+@media (prefers-reduced-motion:reduce){.sk-search,.sk-chip,.sk-img,.sk-line,.sk-price,.sk-btn{animation:none}}

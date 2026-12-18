@@ -70,6 +70,137 @@ end $$;
 
 
 -- =====================================================================
+-- [٢-ب] الكود الصح بيفتح دايمًا: التحقق الأول، وبعدين الحد
+--   • الكود صح → بنمسح المحاولات الفاشلة وبنكمّل عادي (مفيش قفل على الصح)
+--   • الكود غلط → بنسجل المحاولة، ولو تعدّى الحد بنبطّأ الرد ثانية ونص
+--     ونرجّع 42900. التبطيء ده هو اللي بيمنع التخمين (١٠ آلاف احتمال
+--     بتبقى ساعات مش دقايق) من غير ما يقفل الباب على صاحب المحل.
+-- =====================================================================
+create or replace function private._enforce(p_scope text)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+declare g int; v_cap int; v_win interval;
+begin
+  if p_scope in ('supervisor', 'driver', 'code-set') then
+    v_cap := 15; v_win := interval '30 minutes';
+  else
+    v_cap := 300; v_win := interval '15 minutes';
+  end if;
+  select count(*) into g from login_attempts
+   where scope = p_scope and ok = false and at > now() - v_win;
+  if g >= v_cap then
+    /* تبطيء متزايد: كل ما المحاولات الفاشلة تزيد، الرد يتأخر أكتر.
+       مش قفل — الكود الصح بيعدّي من غير ما يوصل هنا أصلًا. */
+    perform pg_sleep(least(4.0, 0.75 + 0.15 * g));
+    raise exception 'too-many-attempts' using errcode = '42900';
+  end if;
+end $$;
+revoke all on function private._enforce(text) from public, anon, authenticated;
+
+create or replace function supervisor_login(p_code text)
+returns json language plpgsql security definer set search_path = public, extensions as $$
+declare st settings;
+begin
+  select * into st from settings where id = 1;
+
+  /* الكود الأول: لو صح بيدخل على طول وبيفتح القفل */
+  if st.supervisor_code is not null and st.supervisor_code = extensions.crypt(p_code, st.supervisor_code) then
+    perform private._attempt('supervisor', true, null);
+    return json_build_object('token', private._new_session('supervisor', null),
+                             'name', st.supervisor_name, 'shop_name', st.shop_name);
+  end if;
+
+  perform private._attempt('supervisor', false, null);
+  perform private._enforce('supervisor');
+  return json_build_object('error', 'wrong-code');
+end $$;
+
+create or replace function driver_login(p_code text)
+returns json language plpgsql security definer set search_path = public, extensions as $$
+declare d drivers;
+begin
+  select * into d from drivers
+   where active and code_hash is not null and code_hash = extensions.crypt(p_code, code_hash) limit 1;
+  if found then
+    perform private._attempt('driver', true, null);
+    update drivers set last_login_at = now() where id = d.id;
+    return json_build_object('token', private._new_session('driver', d.id),
+                             'id', d.id, 'name', d.name, 'must_change', d.must_change);
+  end if;
+  perform private._attempt('driver', false, null);
+  perform private._enforce('driver');
+  return json_build_object('error', 'wrong-code');
+end $$;
+
+create or replace function supervisor_set_code(p_new text, p_recovery text, p_old text default null)
+returns json language plpgsql security definer set search_path = public, extensions as $$
+declare st settings; prob text;
+begin
+  select * into st from settings where id = 1;
+
+  /* لو فيه كود متعيّن: الكود القديم الصح بيفتح على طول */
+  if st.supervisor_code is not null then
+    if p_old is null or st.supervisor_code <> extensions.crypt(p_old, st.supervisor_code) then
+      perform private._attempt('code-set', false, null);
+      perform private._enforce('code-set');
+      return json_build_object('error', 'wrong-code');
+    end if;
+    perform private._attempt('code-set', true, null);
+  end if;
+
+  prob := private._code_problem(p_new);
+  if prob is not null then
+    return json_build_object('error', prob);
+  end if;
+
+  update settings
+     set supervisor_code = extensions.crypt(p_new, extensions.gen_salt('bf')),
+         supervisor_recovery = extensions.crypt(upper(p_recovery), extensions.gen_salt('bf')),
+         updated_at = now()
+   where id = 1;
+
+  delete from sessions where true;
+  return json_build_object('ok', true);
+end $$;
+
+create or replace function supervisor_reset_by_recovery(p_recovery text, p_new text, p_recovery_new text)
+returns json language plpgsql security definer set search_path = public, extensions as $$
+declare st settings; prob text;
+begin
+  select * into st from settings where id = 1;
+
+  /* كود الاسترجاع الصح بيفتح على طول */
+  if st.supervisor_recovery is null or st.supervisor_recovery <> extensions.crypt(upper(p_recovery), st.supervisor_recovery) then
+    perform private._attempt('code-set', false, null);
+    perform private._enforce('code-set');
+    return json_build_object('error', 'wrong-recovery');
+  end if;
+  perform private._attempt('code-set', true, null);
+
+  prob := private._code_problem(p_new);
+  if prob is not null then
+    return json_build_object('error', prob);
+  end if;
+
+  update settings set supervisor_code = extensions.crypt(p_new, extensions.gen_salt('bf')),
+                      supervisor_recovery = extensions.crypt(upper(p_recovery_new), extensions.gen_salt('bf')),
+                      updated_at = now()
+  where id = 1;
+
+  delete from sessions where true;
+  return json_build_object('ok', true);
+end $$;
+
+revoke all on function supervisor_login(text) from public;
+revoke all on function driver_login(text) from public;
+revoke all on function supervisor_set_code(text, text, text) from public;
+revoke all on function supervisor_reset_by_recovery(text, text, text) from public;
+grant execute on function supervisor_login(text) to anon, authenticated;
+grant execute on function driver_login(text) to anon, authenticated;
+grant execute on function supervisor_set_code(text, text, text) to anon, authenticated;
+grant execute on function supervisor_reset_by_recovery(text, text, text) to anon, authenticated;
+
+
+-- =====================================================================
 -- [٣] حصة الطلبات: ٢٠ في الساعة لكل مصدر، و٥٠٠ في الساعة للمحل كله
 -- =====================================================================
 create or replace function private._order_quota()
@@ -115,10 +246,10 @@ begin
   end if;
 
   /* تنظيف محارف التحكم وحدود الطول */
-  v_name  := btrim(regexp_replace(coalesce(p_order->>'customer_name', ''),  '[[:cntrl:]]', '', 'g'));
+  v_name  := btrim(regexp_replace(regexp_replace(coalesce(p_order->>'customer_name', ''), '[<>]', '', 'g'), '[[:cntrl:]]', '', 'g'));
   v_phone := regexp_replace(coalesce(p_order->>'customer_phone', ''), '\D', '', 'g');
-  v_addr  := btrim(regexp_replace(coalesce(p_order->>'address', ''),       '[[:cntrl:]]', '', 'g'));
-  v_note  := btrim(regexp_replace(coalesce(p_order->>'note', ''),          '[[:cntrl:]]', '', 'g'));
+  v_addr  := btrim(regexp_replace(regexp_replace(coalesce(p_order->>'address', ''), '[<>]', '', 'g'), '[[:cntrl:]]', '', 'g'));
+  v_note  := btrim(regexp_replace(regexp_replace(coalesce(p_order->>'note', ''), '[<>]', '', 'g'), '[[:cntrl:]]', '', 'g'));
 
   if length(v_name) < 2  or length(v_name) > 60  then raise exception 'bad-name'    using errcode = '22023'; end if;
   if length(v_phone) < 8 or length(v_phone) > 15 then raise exception 'bad-phone'   using errcode = '22023'; end if;
@@ -237,7 +368,32 @@ revoke select on products from anon, authenticated;
    source_url و price_read_on و created_at مش بتطلع للعميل خالص. */
 grant select (id, name, price, offer_price, unit, cat, sub, sort, active, img) on products
   to anon, authenticated;
+/* بعد سحب الصلاحية الافتراضية (PUBLIC) لازم نرجّع التنفيذ لكل دالة التطبيق بيناديها.
+   التوقيعات بتتقرا من pg_proc نفسه (مش مكتوبة بالإيد)، فلو دالة مش موجودة
+   الملف ما بيكسرش، ومفيش توقيع غلط.
+   supervisor_handover مش في القايمة: بتتمسح معاها الطلبات والطيارين والإعدادات،
+   ومش متاحة للعميل خالص (لا anon ولا authenticated). */
 revoke execute on all functions in schema public from public;
+
+do $$
+declare r record;
+begin
+  for r in
+    select p.oid::regprocedure as sig
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = any (array['driver_login', 'driver_orders', 'driver_set_code', 'driver_set_status', 'order_create', 'order_track', 'session_logout', 'supervisor_add_driver', 'supervisor_assign', 'supervisor_change_code', 'supervisor_drivers', 'supervisor_login', 'supervisor_me', 'supervisor_orders', 'supervisor_price_log', 'supervisor_products', 'supervisor_report', 'supervisor_reset_by_recovery', 'supervisor_save_settings', 'supervisor_set_code', 'supervisor_set_driver', 'supervisor_set_order_status', 'supervisor_state', 'supervisor_upsert_product'])
+  loop
+    execute format('grant execute on function %s to anon, authenticated', r.sig);
+  end loop;
+end $$;
+
+/* التسليم: موجودة في القاعدة، بس مش للعميل */
+revoke all on function supervisor_handover(text, text) from public, anon, authenticated;
+
+/* تحقق سريع بعد التنفيذ: كل دالة لازم ترجع خطأ منطقي (28000/22023/42900)
+   مش 42501 permission denied ولا 404 PGRST202. */
 
 
 -- =====================================================================
@@ -302,8 +458,7 @@ begin
   return json_build_object('ok', true,
     'backup_at', (select max(taken_at) from handover_backup));
 end $$;
-revoke all on function supervisor_handover(text, text) from public;
-grant execute on function supervisor_handover(text, text) to anon, authenticated;
+revoke all on function supervisor_handover(text, text) from public, anon, authenticated;
 
 
 -- =====================================================================
@@ -316,7 +471,7 @@ declare s sessions; pid uuid; v_old numeric(10,2); v_name text; v_price numeric(
 begin
   s := private._sess(p_token, 'supervisor');
 
-  v_name  := btrim(coalesce(p->>'name', ''));
+  v_name  := btrim(regexp_replace(coalesce(p->>'name', ''), '[<>]', '', 'g'));
   v_price := nullif(p->>'price', '')::numeric;
   v_offer := nullif(p->>'offer_price', '')::numeric;
   v_unit  := btrim(coalesce(p->>'unit', ''));
@@ -376,7 +531,7 @@ returns json language plpgsql security definer set search_path = public, extensi
 declare s sessions; did uuid; prob text; v_name text; v_phone text;
 begin
   s := private._sess(p_token, 'supervisor');
-  v_name  := btrim(regexp_replace(coalesce(p_name, ''), '[[:cntrl:]]', '', 'g'));
+  v_name  := btrim(regexp_replace(regexp_replace(coalesce(p_name, ''), '[<>]', '', 'g'), '[[:cntrl:]]', '', 'g'));
   v_phone := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
   if length(v_name) < 2 or length(v_name) > 40 then
     raise exception 'اسم الطيار لازم بين حرفين و40 حرف' using errcode = '22023';
