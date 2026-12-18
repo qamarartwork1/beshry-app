@@ -317,6 +317,47 @@ function toast(msg, kind) {
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 3600);
 }
 
+/* ---------- مودال السر اللي بيظهر مرة واحدة ----------
+   الكود المؤقت وكود الاسترجاع بيظهروا مرة واحدة بس. ممنوع يبقوا توست بيختفي:
+   مفيش timer، مفيش إغلاق بالضغط برة، بيتقفل بس بزرار «حفظته». */
+function showOnceCode(opt) {
+  const old = document.getElementById('onceM');
+  if (old) old.remove();
+  const m = document.createElement('div');
+  m.id = 'onceM';
+  m.className = 'oncem';
+  m.innerHTML = `
+    <div class="oncem-card" role="dialog" aria-modal="true" aria-labelledby="onceTitle">
+      <h2 class="oncem-title" id="onceTitle">${esc(opt.title || 'الكود')}</h2>
+      <p class="oncem-sub">${esc(opt.sub || '')}</p>
+      <div class="oncem-code" id="onceCode" dir="ltr">${esc(opt.code)}</div>
+      <button class="btn wide" id="onceCopy" type="button">انسخه</button>
+      <p class="oncem-warn">${esc(opt.warn || 'الكود ده مش هيظهر تاني.')}</p>
+      <button class="btn primary wide" id="onceOk" type="button">حفظته</button>
+    </div>`;
+  document.body.appendChild(m);
+  const codeEl = m.querySelector('#onceCode');
+  const copyBtn = m.querySelector('#onceCopy');
+  copyBtn.onclick = async function () {
+    try {
+      await navigator.clipboard.writeText(opt.code);
+      copyBtn.textContent = 'اتنسخ ✓';
+    } catch (e) {
+      /* مفيش نسخ تلقائي: بنحدد الكود نفسه، مبنحطوش في توست */
+      try {
+        const r = document.createRange(); r.selectNodeContents(codeEl);
+        const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      } catch (e2) {}
+      copyBtn.textContent = 'الكود محدد — اضغط عليه مطول وانسخه';
+    }
+  };
+  m.querySelector('#onceOk').onclick = function () {
+    m.remove();
+    if (typeof opt.onDone === 'function') opt.onDone();
+  };
+  return m;
+}
+
 function freeChip() {
   if (SET.free_delivery !== 'on') return '';
   const until = SET.free_delivery_until ? new Date(SET.free_delivery_until + 'T23:59:59') : null;
@@ -334,6 +375,21 @@ function genRecovery() {
   return out;
 }
 function prettyRecovery(r) { return r.replace(/(.{4})(?=.)/g, '$1-'); }
+function rand4() {
+  const b = new Uint8Array(4);
+  if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(b);
+  else for (let i = 0; i < 4; i++) b[i] = Math.floor(Math.random() * 256);
+  const n = ((b[0] << 24) >>> 0) + (b[1] << 16) + (b[2] << 8) + b[3];
+  return String(1000 + (n % 9000));
+}
+async function genDriverCode() {
+  const hashes = (await API.driverCodeHashes()).filter(Boolean).concat([SET.supervisor_code_hash].filter(Boolean));
+  for (let i = 0; i < 40; i++) {
+    const c = rand4();
+    if (!codeProblem(c, hashes)) return c;
+  }
+  return '';
+}
 function normRecovery(v) { return String(v || '').toUpperCase().replace(/[^0-9A-Z]/g, ''); }
 function codeProblem(code, hashes) {
   if (!/^\d{4}$/.test(code)) return 'الكود لازم 4 أرقام بالظبط';
@@ -384,10 +440,11 @@ function screenShowRecovery() {
   return `
   <div class="wrap narrow">
     <h1 class="q">كود الاسترجاع</h1>
-    <p class="sub">بيظهر مرة واحدة بس. صوّره أو احفظه — بيه ترجّع حسابك لو نسيت الكود.</p>
+    <p class="sub">صوّره أو احفظه دلوقتي — بيه ترجّع حسابك لو نسيت الكود.</p>
     <div class="card center">
-      <div id="recBox" dir="ltr" style="font-size:20px;letter-spacing:1px;font-weight:800;padding:14px">${esc(prettyRecovery(shownRecovery))}</div>
-      <button class="btn" id="recCopy" style="margin-top:12px">انسخه</button>
+      <div id="recBox" class="oncem-code rec" dir="ltr">${esc(prettyRecovery(shownRecovery))}</div>
+      <button class="btn wide" id="recCopy" style="margin-top:12px">انسخه</button>
+      <p class="oncem-warn">الكود ده مش هيظهر تاني. متسيبش الشاشة قبل ما تحفظه.</p>
     </div>
     <button class="btn primary wide" id="recOk" style="margin-top:14px">حفظته — كمّل</button>
     <p class="tiny">لو ضاع الكود والاسترجاع، مفيش طريق من التطبيق — إعادة التعيين بتتعمل من قاعدة البيانات (Supabase) وبتضيّع الطلبات والطيارين معاها.</p>
@@ -761,14 +818,17 @@ async function paintSup() {
         </div>
       </div>
       <div class="list" style="margin-top:12px">
-        ${(await API.allDrivers()).map(d => `<div class="card lrow2">
-          <div><b>${esc(d.name)}</b>${d.phone ? `<span dir="ltr">${esc(d.phone)}</span>` : `<span class="tiny">مفيش رقم لسه</span>`}</div>
-          ${d.phone ? '' : `<input class="pinput" inputmode="tel" placeholder="رقم الطيار" data-drv-phone-input="${d.id}"><button class="btn sm" data-drv-phone="${d.id}">احفظ الرقم</button>`}
-          ${d.code_hash ? '<span class="code">الكود متعيّن</span>' : `<button class="btn sm" data-drv-code="${d.id}">كود مؤقت</button>`}
-          <button class="btn sm ${d.active ? '' : 'primary'}" data-drv-toggle="${d.id}">${d.active ? 'وقفه' : 'شغّله'}</button>
+        ${(await API.allDrivers()).map(d => `<div class="card drvrow">
+          <div class="drvwho"><b>${esc(d.name)}</b>${d.phone ? `<span dir="ltr">${esc(d.phone)}</span>` : `<span>مفيش رقم لسه</span>`}</div>
+          <div class="drvacts">
+            ${d.phone ? '' : `<input class="pinput" inputmode="tel" placeholder="رقم الطيار" data-drv-phone-input="${d.id}"><button class="btn sm" data-drv-phone="${d.id}">احفظ الرقم</button>`}
+            ${d.code_hash ? '<span class="code">الكود متعيّن</span>' : ''}
+            <button class="btn sm" data-drv-code="${d.id}">${d.code_hash ? 'كود جديد' : 'كود مؤقت'}</button>
+            <button class="btn sm ${d.active ? '' : 'primary'}" data-drv-toggle="${d.id}">${d.active ? 'وقفه' : 'شغّله'}</button>
+          </div>
         </div>`).join('')}
       </div>
-      <p class="tiny">الطيار بيتضاف من هنا بس — مفيش تسجيل ذاتي في التطبيق. اللي توقفه مش هيقدر يدخل بكوده. الكود المؤقت بيظهرلك مرة واحدة تديه للطيار، وأول دخول بيطلب منه يغيّره لكوده.</p>`;
+      <p class="tiny">الطيار بيتضاف من هنا بس — مفيش تسجيل ذاتي في التطبيق. اللي توقفه مش هيقدر يدخل بكوده. الكود المؤقت بيظهرلك مرة واحدة في شاشة بتقفل بزرار «حفظته» — لو ضاع، اضغط «كود جديد» جنب اسمه ويتولّد واحد تاني.</p>`;
     return;
   }
   if (ui.supTab === 'reports') { body.innerHTML = await reportHTML(); return; }
@@ -1089,8 +1149,16 @@ document.addEventListener('click', async e => {
     return;
   }
   if (t.id === 'recCopy') {
-    try { await navigator.clipboard.writeText(prettyRecovery(shownRecovery)); $('#recCopy').textContent = 'اتنسخ'; }
-    catch (e) { toast('انسخه بإيدك: ' + prettyRecovery(shownRecovery)); }
+    try { await navigator.clipboard.writeText(prettyRecovery(shownRecovery)); $('#recCopy').textContent = 'اتنسخ ✓'; }
+    catch (e) {
+      /* مفيش نسخ تلقائي: بنحدد الكود نفسه بدل ما نحطه في توست بيختفي */
+      try {
+        const box = $('#recBox');
+        const r = document.createRange(); r.selectNodeContents(box);
+        const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        $('#recCopy').textContent = 'الكود محدد — اضغط عليه مطول وانسخه';
+      } catch (e2) { toast('انسخه بإيدك من الشاشة'); }
+    }
     return;
   }
   if (t.id === 'recOk') {
@@ -1119,7 +1187,20 @@ document.addEventListener('click', async e => {
       return;
     }
     const rec = genRecovery();
-    await API.setSupervisorCode(c1, rec);
+    let res = true;
+    try { res = await API.setSupervisorCode(c1, rec); }
+    catch (e) {
+      $('#loginErr').textContent = /too-many/i.test(String(e && e.message))
+        ? 'محاولات كتير — استنى 15 دقيقة وجرب تاني'
+        : 'حصلت مشكلة في الاتصال، جرب تاني';
+      return;
+    }
+    if (res && res.error) {
+      if (res.error === 'wrong-recovery') { SB_PENDING_RECOVERY = null; loginMode = 'recover'; render(); $('#loginErr').textContent = 'كود الاسترجاع مش صح'; return; }
+      if (res.error === 'wrong-code') { $('#loginErr').textContent = 'الكود القديم مش صح'; return; }
+      $('#loginErr').textContent = res.error;
+      return;
+    }
     justSetCode = c1;
     SET = await API.settings();
     shownRecovery = (typeof window.__SB_NEW_RECOVERY === 'string' && window.__SB_NEW_RECOVERY) || rec;
@@ -1152,16 +1233,21 @@ document.addEventListener('click', async e => {
   }
   const drvCodeBtn = t.closest('[data-drv-code]');
   if (drvCodeBtn) {
-    const hashes = (await API.driverCodeHashes()).filter(Boolean).concat([SET.supervisor_code_hash].filter(Boolean));
-    let code = '';
-    for (let i = 0; i < 40; i++) {
-      const c = String(Math.floor(1000 + Math.random() * 9000));
-      if (!codeProblem(c, hashes)) { code = c; break; }
-    }
+    const id = drvCodeBtn.dataset.drvCode;
+    const all = await API.allDrivers();
+    const dr = all.find(x => x.id === id) || {};
+    const had = !!dr.code_hash;
+    if (had && !confirm('كود جديد هيغيّر كود ' + (dr.name || 'الطيار') + ' الحالي، وهيتقفل من أي جهاز داخل بيه. تكمّل؟')) return;
+    const code = await genDriverCode();
     if (!code) { toast('مش عارف أولّد كود، جرب تاني'); return; }
-    await API.setDriverTempCode(drvCodeBtn.dataset.drvCode, code);
-    toast('الكود المؤقت: ' + code + ' — قوله للطيار، أول دخول هيطلب منه يغيّره.');
+    try { await API.setDriverTempCode(id, code); }
+    catch (e) { toast('الكود ما اتحفظش، جرب تاني'); return; }
     await paintSup();
+    showOnceCode({
+      title: 'كود ' + (dr.name || 'الطيار') + (had ? ' الجديد' : ' المؤقت'),
+      sub: 'قوله للطيار دلوقتي. أول دخول هيكتب الكود ده، وبعدها التطبيق هيطلب منه يغيّره لكوده.',
+      code: code
+    });
     return;
   }
   if (t.id === 'dAdd') {
@@ -1170,9 +1256,14 @@ document.addEventListener('click', async e => {
     const hashes = (await API.driverCodeHashes()).concat([SET.supervisor_code_hash].filter(Boolean));
     const bad = codeProblem(cd, hashes);
     if (bad) { toast(bad); return; }
-    await API.addDriver({ name: nm, phone: ph, code: cd });
+    try { await API.addDriver({ name: nm, phone: ph, code: cd }); }
+    catch (e) { toast('الطيار ما اتضافش، جرب تاني'); return; }
     await paintSup();
-    toast('الطيار اتضاف. الكود المؤقت: ' + cd + ' — قوله للطيار، وأول دخول هيطلب منه يغيّره.');
+    showOnceCode({
+      title: 'كود ' + nm + ' المؤقت',
+      sub: 'الطيار اتضاف. قوله الكود ده — أول دخول هيطلب منه يغيّره لكوده.',
+      code: cd
+    });
     return;
   }
   const tog = t.closest('[data-drv-toggle]');
