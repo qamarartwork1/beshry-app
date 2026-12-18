@@ -820,6 +820,13 @@ function screenSkeleton() {
   </div>`;
 }
 
+/* رقم المحل: من القاعدة لو متاحة، وإلا آخر رقم محفوظ على الجهاز */
+function shopPhone() {
+  if (SET && SET.shop_phone) return SET.shop_phone;
+  try { const c = JSON.parse(localStorage.getItem('beshry_shop_cache') || '{}'); return (c && c.phone) || ''; }
+  catch (e) { return ''; }
+}
+
 function screenOffline() {
   return `
   <div class="wrap narrow">
@@ -840,7 +847,7 @@ function screenOffline() {
       <h1 class="q">مفيش اتصال</h1>
       <p class="sub">التطبيق مش قادر يوصل لبيانات المحل دلوقتي. اتأكد من النت وجرّب تاني.</p>
       <button class="btn primary wide" id="retryBtn" style="margin-top:14px">حاول تاني</button>
-      ${SET.shop_phone ? `<a class="btn wide" href="tel:${esc(SET.shop_phone)}" style="margin-top:10px">كلم المحل — ${esc(SET.shop_phone)}</a>` : ''}
+      ${shopPhone() ? `<a class="btn wide" href="tel:${esc(shopPhone())}" style="margin-top:10px">كلم المحل — ${esc(shopPhone())}</a>` : ''}
       <p class="tiny">سلة الطلبات اللي على جهازك محفوظة زي ما هي، وهترجع لوحدها لما النت يرجع.</p>
     </div>
   </div>`;
@@ -1708,6 +1715,13 @@ async function boot() {
   } catch (e) { window.__LOCAL = true; }
   try {
     SET = await API.settings();
+    /* بنحفظ اسم المحل ورقمه على الجهاز — شاشة «مفيش اتصال» بتعرضهم
+       عشان العميل يلاقي حد يكلمه وهو مش قادر يوصل للقاعدة. */
+    try {
+      if (SET && (SET.shop_phone || SET.shop_name)) {
+        localStorage.setItem('beshry_shop_cache', JSON.stringify({ phone: SET.shop_phone || '', name: SET.shop_name || '' }));
+      }
+    } catch (e2) {}
   } catch (e) {
     storageError(e);
     return;
