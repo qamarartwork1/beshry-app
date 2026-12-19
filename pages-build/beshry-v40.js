@@ -1807,8 +1807,5 @@ async function boot() {
     window.addEventListener('online', function () { location.reload(); }, { once: true });
   }
   if (route === 'sup' || route === 'drv') startPolling();
-  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-    /* beshry-live: مفيش service worker خالص — عشان مفيش كاش يعطّل أي تحديث */
-  }
 }
 document.addEventListener('DOMContentLoaded', boot);
