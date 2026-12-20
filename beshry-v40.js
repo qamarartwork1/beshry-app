@@ -24,6 +24,8 @@ let prodId = null;        // الصنف المفتوح في شاشة التفا�
 let reviewOpen = false;   // خطوة مراجعة الطلب قبل الإرسال
 let draft = null;         // بيانات الفورم بين المراجعة والإرسال
 let trackOrder = null;    // الطلب المعروض في شاشة التتبع
+let ratePick = 0;          // النجوم اللي العميل اختارها في التقييم
+let trackTail = '';        // آخر ٤ أرقام من تليفون العميل — بتتبعت مع التقييم كتحقق
 // آخر بيانات كتبها العميل في الفورم، عشان الفورم يفتكرها — مش حساب ولا تسجيل دخول
 
 
@@ -660,6 +662,45 @@ function waLink(order, items) {
   return 'https://wa.me/' + waNumber(SET.shop_phone) + '?text=' + encodeURIComponent(waText(order, items));
 }
 
+/* ============================================================
+   تقييم الطلب — بعد ما الطلب يتسلّم
+   كل عميل استلم طلبه بيتسأل نفس السؤال، والملاحظة بتروح للمحل في كل الأحوال.
+   زرار جوجل بيظهر للكل بعد التقييم — مفيش شرط نجوم ومفيش استبعاد لحد (سياسة جوجل).
+   الزرار مربوط بمعرّف المكان من beshry-config.js: لو المعرّف فاضي، الزرار بيقول
+   «قريب» ومش بيعمل حاجة — مفيش أي رابط مخترع ولا بحث بالاسم.
+   ============================================================ */
+function starsHtml(n) {
+  let h = '';
+  for (let i = 1; i <= 5; i++) h += '<span class="st' + (i <= n ? ' on' : '') + '">' + ICO.star + '</span>';
+  return h;
+}
+function googleReviewBtn() {
+  const pid = String((window.BESHRY_CONFIG || {}).googlePlaceId || '').trim();
+  if (!pid) return '<button class="btn wide" style="margin-top:10px" disabled>التقييم على جوجل هيتفتح قريب</button>';
+  return '<a class="btn primary wide" style="margin-top:10px;display:block;text-align:center;text-decoration:none" href="https://search.google.com/local/writereview?placeid=' + encodeURIComponent(pid) + '" target="_blank" rel="noopener">قيّمنا على جوجل</a>';
+}
+function ratingCard(order) {
+  if (order.rated) {
+    const s = Number(order.my_stars) || 0;
+    return '<div class="card ratecard">' +
+      '<div class="rate-head"><span class="rate-tick">' + ICO.check + '</span><b>شكرًا — تقييمك وصل المحل</b></div>' +
+      (s ? '<div class="rate-stars static">' + starsHtml(s) + '</div>' : '') +
+      '<p class="tiny" style="margin:6px 0 0">ولو حبيت تقولها للناس كمان، سطرين على جوجل بيفرقوا معانا.</p>' +
+      googleReviewBtn() +
+      '</div>';
+  }
+  return '<div class="card ratecard" id="rateCard">' +
+    '<h3 class="h3">إيه رأيك في الطلب؟</h3>' +
+    '<p class="tiny" style="margin:4px 0 0">التقييم بيروح للمحل على طول.</p>' +
+    '<div class="rate-stars" id="rateStars">' +
+      [1, 2, 3, 4, 5].map(n => '<button class="star" data-star="' + n + '" aria-label="' + n + ' نجوم">' + ICO.star + '</button>').join('') +
+    '</div>' +
+    '<div class="field" style="margin-top:10px"><label>ملاحظة (اختياري)</label>' +
+      '<textarea id="rateNote" rows="3" maxlength="500" placeholder="اكتب اللي في دماغك"></textarea></div>' +
+    '<button class="btn primary wide" id="rateSend" style="margin-top:10px">ابعت التقييم</button>' +
+    '</div>';
+}
+
 function screenTrack(order) {
   const st = STATUS[order.status] || STATUS.new;
   const steps = [['new', 'اتسجل'], ['assigned', 'مع الطيار'], ['onway', 'في الطريق'], ['done', 'اتسلّم']];
@@ -674,6 +715,7 @@ function screenTrack(order) {
     <div class="timeline">
       ${steps.map((s, i) => `<div class="tl ${(STATUS[order.status].step >= i + 1) ? 'on' : ''}"><span class="dot"></span><b>${s[1]}</b></div>`).join('')}
     </div>
+    ${order.status === 'done' ? ratingCard(order) : ''}
     <div class="card">
       ${(order.items || []).map(i => `<div class="lrow"><span>${qty(i.qty)} × ${esc(i.name)}</span><b>${money(i.line_total)}</b></div>`).join('')}
       <div class="lrow tot"><span>الإجمالي</span><b>${money(order.total)} ج.م</b></div>
@@ -713,6 +755,7 @@ function screenSup() {
     <div class="tabs">
       <button class="tab ${ui.supTab === 'orders' ? 'on' : ''}" data-tab="orders"><span class="t-ico">${ICO.receipt}</span>الطلبات</button>
       <button class="tab ${ui.supTab === 'drivers' ? 'on' : ''}" data-tab="drivers"><span class="t-ico">${ICO.bike}</span>الطيارين</button>
+      <button class="tab ${ui.supTab === 'ratings' ? 'on' : ''}" data-tab="ratings"><span class="t-ico">${ICO.star}</span>التقييمات</button>
       <button class="tab ${ui.supTab === 'reports' ? 'on' : ''}" data-tab="reports"><span class="t-ico">${ICO.chart}</span>التقارير</button>
       <button class="tab ${ui.supTab === 'store' ? 'on' : ''}" data-tab="store"><span class="t-ico">${ICO.cart}</span>المتجر</button>
     </div>
@@ -986,6 +1029,35 @@ async function paintSup() {
       <p class="tiny">الطيار بيتضاف من هنا بس — مفيش تسجيل ذاتي في التطبيق. اللي توقفه مش هيقدر يدخل بكوده. الكود المؤقت بيظهرلك مرة واحدة في شاشة بتقفل بزرار «حفظته» — لو ضاع، اضغط «كود جديد» جنب اسمه ويتولّد واحد تاني.</p>`;
     return;
   }
+  if (ui.supTab === 'ratings') {
+    let rows = null;
+    try { rows = await API.ratings(); } catch (e) { rows = null; }
+    if (rows === null) {
+      body.innerHTML = emptyState('offline', 'مفيش اتصال بالقاعدة', 'التقييمات بتتقرا من القاعدة بس');
+      return;
+    }
+    const n = rows.length;
+    const avg = n ? Math.round((rows.reduce((s2, r) => s2 + (Number(r.stars) || 0), 0) / n) * 10) / 10 : 0;
+    const low = rows.filter(r => (Number(r.stars) || 0) <= 3).length;
+    body.innerHTML = `
+      <div class="card" style="margin-top:12px">
+        <div class="lrow2"><b>متوسط التقييم</b><span class="rate-avg">${n ? avg.toFixed(1) + ' من ٥' : '—'}</span></div>
+        <div class="lrow small"><span>عدد التقييمات</span><b>${n}</b></div>
+        ${n ? `<div class="lrow small"><span>٣ نجوم أو أقل</span><b>${low}</b></div>` : ''}
+        <p class="tiny" style="margin:8px 0 0">كل تقييم جاي من عميل استلم طلبه فعلًا. الملاحظات بتوصل هنا بس — مش بتتنشر على جوجل.</p>
+      </div>
+      <div class="list" style="margin-top:12px">
+        ${n ? rows.map(r => {
+          const st = Number(r.stars) || 0;
+          return `<div class="card raterow${st <= 3 ? ' low' : ''}">
+            <div class="ohead"><b>${esc(r.code || '')}</b><span class="rate-stars static">${starsHtml(st)}</span><span class="ago">${timeAgo(r.created_at)}</span></div>
+            <div class="oname">${esc(r.customer_name || '')}${r.total != null ? ' — ' + money(r.total) + ' ج.م' : ''}</div>
+            ${r.note ? `<div class="onote">${esc(r.note)}</div>` : '<div class="tiny" style="margin:2px 0 0">مفيش ملاحظة مكتوبة</div>'}
+          </div>`;
+        }).join('') : emptyState('star', 'مفيش تقييمات لسه', 'أول ما عميل يقيّم طلب اتسلّم هتلاقيه هنا')}
+      </div>`;
+    return;
+  }
   if (ui.supTab === 'reports') { body.innerHTML = await reportHTML(); return; }
   const prods = await API.allProducts();
   const me = (await API.me()) || {};
@@ -1229,6 +1301,7 @@ async function placeOrder() {
                   summary: items.map(i => qty(i.qty) + '× ' + i.name).join(' · ') + ' — ' + money(order.total) + ' ج.م' });
   cart = []; saveCart(); clearDraftFields(); closeCart(); reviewOpen = false; draft = null;
   lastOrderId = order.id;
+  trackTail = ph.slice(-4);
   let full = null;
   try { full = await API.track(order.code, ph.slice(-4)); } catch (e) { full = null; }
   trackOrder = full || { id: order.id, code: order.code, status: 'new', total: order.total,
@@ -1319,6 +1392,41 @@ document.addEventListener('click', async e => {
     await paintDrv();
     return;
   }
+  const starBtn = t.closest('[data-star]');
+  if (starBtn) {
+    ratePick = Number(starBtn.dataset.star) || 0;
+    const box = document.getElementById('rateStars');
+    if (box) Array.prototype.forEach.call(box.querySelectorAll('.star'), b => {
+      b.classList.toggle('on', Number(b.dataset.star) <= ratePick);
+    });
+    return;
+  }
+  if (t.id === 'rateSend') {
+    if (!ratePick) { toast('اختار كام نجمة الأول'); return; }
+    const note = (($('#rateNote') || {}).value || '').trim();
+    const code = (trackOrder && trackOrder.code) || '';
+    const mine = myOrders().find(o => o.code === code) || {};
+    const tail = trackTail || mine.tail || '';
+    t.disabled = true;
+    let r = null;
+    try { r = await API.rate(code, tail, ratePick, note); }
+    catch (e) {
+      t.disabled = false;
+      const m = String((e && e.message) || '');
+      toast(/too-many/i.test(m) ? 'محاولات كتير — استنى دقيقة وجرب تاني' : 'التقييم مابعتش — اتأكد من النت وجرب تاني');
+      return;
+    }
+    if (!r || r.error) {
+      t.disabled = false;
+      toast(r && r.error === 'not-delivered' ? 'التقييم بيتفتح بعد ما الطلب يتسلّم' : 'التقييم مابعتش — جرّب تاني');
+      return;
+    }
+    if (trackOrder) { trackOrder.rated = true; trackOrder.my_stars = ratePick; }
+    ratePick = 0;
+    toast('شكرًا — تقييمك وصل');
+    render();
+    return;
+  }
   if (t.id === 'placeOrder') {
     const d = collectDraft();
     if (d) {
@@ -1337,6 +1445,7 @@ document.addEventListener('click', async e => {
     let o = null;
     try { o = await API.track(mo.dataset.openorder, mo.dataset.tail || ''); } catch (e) { o = null; }
     if (!o) { toast('مش لاقيين الطلب — جرّب الكود وآخر ٤ أرقام'); return; }
+    trackTail = mo.dataset.tail || '';
     trackOrder = o; lastOrderId = o.id; go('track'); return;
   }
   if (t.id === 'findOrder') {
@@ -1346,6 +1455,7 @@ document.addEventListener('click', async e => {
     let o = null;
     try { o = await API.track(c, tl); } catch (e) { o = null; }
     if (!o) { toast('مفيش طلب بالكود ده'); return; }
+    trackTail = digitsOnly(tl);
     trackOrder = o; lastOrderId = o.id; go('track'); return;
   }
   if (t.id === 'forgotBtn') { loginMode = 'recover'; render(); return; }

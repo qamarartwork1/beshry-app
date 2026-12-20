@@ -4,6 +4,7 @@
 -- آخر ملف تأمين مطلوب: migrations/2026-12-19-hardening.sql ثم 2026-12-19-cooldown-v6.sql ثم 2026-12-19-track-cooldown-v9.sql
 --   (قفل المحاولات، حصة الطلبات، تحقق المدخلات، صلاحيات الأعمدة، نسخة التسليم)
 -- بعده: migrations/2026-12-19-order-idempotency.sql — منع تكرار الطلب. لازم يتنفّذ بعد hardening لأنه بيعيد تعريف order_create.
+-- بعده: migrations/2026-12-20-order-ratings.sql — تقييم العميل بعد التسليم. بيعيد تعريف order_track ويضيف rated و my_stars.
 -- ============================================================
 -- ==========================================================
 -- بشري ماركت — مخطط قاعدة البيانات (Supabase / Postgres)
@@ -858,3 +859,11 @@ begin
 end $$;
 revoke all on function supervisor_handover(text, text) from public;
 grant execute on function supervisor_handover(text, text) to anon, authenticated;
+
+
+-- ============================================================
+-- تقييم العميل بعد التسليم (2026-12-20)
+-- الجدول order_ratings والدوال order_rate / supervisor_ratings، ونسخة
+-- order_track اللي بترجع rated و my_stars — كلها في
+-- migrations/2026-12-20-order-ratings.sql. نفّذه بعد باقي الـmigrations.
+-- ============================================================

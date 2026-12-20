@@ -258,6 +258,19 @@ const SB = {
   async track(code, tail) {
     return await sbRpc('order_track', { p_code: String(code || '').trim(), p_phone_tail: String(tail || '').replace(/\D/g, '').slice(-4) });
   },
+  /* تقييم العميل: بيتكتب بدالة على السيرفر — الجدول نفسه مقفول على anon.
+     التحقق: كود الطلب + آخر ٤ أرقام من تليفونه، والطلب لازم يكون «اتسلّم». */
+  async rate(code, tail, stars, note) {
+    return await sbRpc('order_rate', {
+      p_code: String(code || '').trim(),
+      p_phone_tail: String(tail || '').replace(/\D/g, '').slice(-4),
+      p_stars: Number(stars) || 0,
+      p_note: String(note || '')
+    });
+  },
+  async ratings() {
+    return (await sbRpc('supervisor_ratings', { p_token: sbToken() })) || [];
+  },
   async priceLog() {
     try { return (await sbRpc('supervisor_price_log', { p_token: sbToken() })) || []; }
     catch (e) { return []; }
@@ -542,7 +555,24 @@ const API = {
     return o;
   },
 
-  async driver(id) { return dbLoad().drivers.find(d => d.id === id) || null; }
+  async driver(id) { return dbLoad().drivers.find(d => d.id === id) || null; },
+
+  /* النسخة المحلية: نفس القواعد — كود + آخر ٤ أرقام، والطلب لازم يكون اتسلّم */
+  async rate(code, tail, stars, note) {
+    const d = dbLoad();
+    const c = String(code || '').trim().toUpperCase();
+    const t = String(tail || '').replace(/\D/g, '').slice(-4);
+    const o = d.orders.find(x => String(x.code).toUpperCase() === c &&
+      String(x.customer_phone || '').replace(/\D/g, '').slice(-4) === t);
+    if (!o) return { error: 'not-found' };
+    if (o.status !== 'done') return { error: 'not-delivered' };
+    if (!Array.isArray(d.ratings)) d.ratings = [];
+    if (d.ratings.some(r => r.order_id === o.id)) return { ok: true, stars: Number(stars) || 0, already: true };
+    d.ratings.push({ order_id: o.id, code: o.code, stars: Number(stars) || 0, note: String(note || ''), created_at: new Date().toISOString() });
+    dbSave();
+    return { ok: true, stars: Number(stars) || 0 };
+  },
+  async ratings() { const d = dbLoad(); return (d.ratings || []).slice().reverse(); }
 };
 
 /* ---------- أدوات مساعدة ---------- */
@@ -576,7 +606,7 @@ function waLink(phone, text) { return 'https://wa.me/2' + String(phone).replace(
     'updateProduct','addProduct','drivers','allDrivers','setDriverActive','setDriverPhone',
     'setDriverTempCode','addDriver','driverByCode','driver','driverCodeHashes','setDriverCode',
     'supervisorByCode','supervisorHasCode','setSupervisorCode','setSupervisorRecovery',
-    'checkSupervisorRecovery','createOrder','orders','order','updateOrder','track','handover','me','logout'];
+    'checkSupervisorRecovery','createOrder','orders','order','updateOrder','track','handover','me','logout','rate','ratings'];
   NAMES.forEach(function (k) {
     var local = API[k], remote = SB[k];
     if (typeof local !== 'function' || typeof remote !== 'function') return;

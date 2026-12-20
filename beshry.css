@@ -614,3 +614,31 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 
 /* سكيليتون الهيدر: خط أفتح بكتير على الكحلي (مش شريط كريمي) */
 .hdr-txt .sk-line{background:linear-gradient(90deg,rgba(248,247,242,.10) 25%,rgba(248,247,242,.18) 37%,rgba(248,247,242,.10) 63%);background-size:400% 100%}
+
+/* ---------- تقييم الطلب (بعد التسليم) ---------- */
+.ratecard{margin-top:12px}
+.rate-head{display:flex;align-items:center;gap:8px;font-family:var(--bm-font-display);font-weight:800}
+.rate-tick{display:inline-flex;width:26px;height:26px;align-items:center;justify-content:center;border-radius:50%;
+  background:var(--bm-success-bg);color:var(--bm-success)}
+.rate-tick svg{width:16px;height:16px}
+.rate-stars{display:flex;gap:6px;margin-top:10px;direction:ltr}
+.rate-stars .star{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;
+  border:1.5px solid var(--bm-line);background:var(--bm-surface);color:var(--bm-line)}
+.rate-stars .star svg{width:26px;height:26px}
+.rate-stars .star.on{color:var(--bm-gold);border-color:var(--bm-gold);background:var(--bm-gold-soft)}
+.rate-stars.static{gap:2px;margin-top:0}
+.rate-stars.static .st{display:inline-flex;color:var(--bm-line)}
+.rate-stars.static .st svg{width:16px;height:16px}
+.rate-stars.static .st.on{color:var(--bm-gold)}
+.rate-avg{font-family:var(--bm-font-display);font-weight:800;color:var(--bm-gold-text)}
+.raterow.low{border-color:var(--bm-danger)}
+.field textarea{width:100%;border-radius:var(--bm-r-md);border:1.5px solid var(--bm-line);padding:12px;
+  font-family:inherit;font-size:16px;line-height:1.6;resize:vertical;background:var(--bm-surface);color:var(--bm-ink)}
+.field textarea:focus{border-color:var(--bm-gold);box-shadow:0 0 0 3px var(--bm-gold-soft);outline:none}
+/* خمسة تبويبات في لوحة المشرف: على الموبايل الضيق بنشيل الأيقونات ونصغّر الخط
+   عشان الأسماء ما تتزاحمش (كانت «التقييمات» بتغطي «التقارير» عند ٣٩٠) */
+@media (max-width:420px){
+  .tabs{gap:4px;padding:5px}
+  .tab{font-size:12.5px;gap:0;padding:0 2px}
+  .tab .t-ico{display:none}
+}
