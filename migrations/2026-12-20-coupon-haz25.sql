@@ -132,6 +132,7 @@ begin
                            'open_now', (c.active and private._coupon_in_window(c.from_hm, c.to_hm)),
                            'now', private._coupon_now(),
                            'used_total', (select count(*) from coupon_uses where code = c.code),
+                           'used_sum', (select coalesce(sum(amount), 0) from coupon_uses where code = c.code),
                            'used_today', (select count(*) from coupon_uses
                                           where code = c.code
                                             and (used_at at time zone 'Africa/Cairo')::date = (now() at time zone 'Africa/Cairo')::date));
