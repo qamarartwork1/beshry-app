@@ -15,6 +15,7 @@ copy beshry-config.js
 copy live-config.js
 copy db-v41.js
 copy beshry-v40.js
+copy beshry-sw.js
 copy manifest.webmanifest
 copy logo-eagle.webp
 copy logo-full.webp
