@@ -24,6 +24,7 @@ const SEED_SETTINGS = {
   shop_name: 'بشري ماركت',
   shop_phone: '',
   shop_email: '',
+  complaints_phone: '01220668043',   /* رقم الشكاوي الرسمي */
   slogan: '',
   supervisor_name: '',
   supervisor_phone: '',
@@ -204,6 +205,7 @@ const SB = {
   async settings() { const st = await sbRpc('supervisor_state', {});
     return {
       shop_name: st.shop_name || '', shop_phone: st.shop_phone || '', shop_email: st.shop_email || '', slogan: st.slogan || '',
+      complaints_phone: st.complaints_phone || '',
       supervisor_name: '', supervisor_phone: '',   /* الاسم مش بيتقرا من الدالة المفتوحة — بييجي من جلسة المشرف */
       supervisor_code_hash: st.has_code ? 'sb' : '',
       supervisor_recovery_hash: '',
@@ -216,6 +218,7 @@ const SB = {
     if ('shop_name' in patch) p.shop_name = patch.shop_name;
     if ('shop_phone' in patch) p.shop_phone = patch.shop_phone;
     if ('shop_email' in patch) p.shop_email = patch.shop_email;
+    if ('complaints_phone' in patch) p.complaints_phone = patch.complaints_phone;
     if ('slogan' in patch) p.slogan = patch.slogan;
     if ('supervisor_name' in patch) p.supervisor_name = patch.supervisor_name;
     if ('free_delivery' in patch) p.free_delivery = patch.free_delivery === 'on';
@@ -364,6 +367,25 @@ const SB = {
     const hit = SB_CACHE.orders.find(o => o.id === id);
     if (hit) Object.assign(hit, patch);
     return hit || { id: id };
+  },
+
+  /* ===== كرت القهوة =====
+     الكارت مربوط بالجهاز (sbDeviceId)، والكود هو اللي الكاشير بيدخّله.
+     الختم من لوحة المشرف بس — الدالة بتتحقق من جلسة المشرف. */
+  async coffeeOpen() {
+    return await sbRpc('coffee_open', { p_device: sbDeviceId() });
+  },
+  async coffeeStatus(code) {
+    return await sbRpc('coffee_status', { p_code: String(code || '') });
+  },
+  async coffeeAttach(code) {
+    return await sbRpc('coffee_attach', { p_device: sbDeviceId(), p_code: String(code || '') });
+  },
+  async coffeeLookup(code) {
+    return await sbRpc('supervisor_coffee_lookup', { p_token: sbToken(), p_code: String(code || '') });
+  },
+  async coffeeStamp(code, byName) {
+    return await sbRpc('supervisor_coffee_stamp', { p_token: sbToken(), p_code: String(code || ''), p_by: String(byName || '') });
   }
 };
 
@@ -542,7 +564,60 @@ const API = {
     return o;
   },
 
-  async driver(id) { return dbLoad().drivers.find(d => d.id === id) || null; }
+  async driver(id) { return dbLoad().drivers.find(d => d.id === id) || null; },
+
+  /* ===== كرت القهوة (وضع محلي: كله على الجهاز) ===== */
+  _coffee() { const d = dbLoad(); if (!d.coffee || !Array.isArray(d.coffee.cards)) d.coffee = { cards: [] }; return d.coffee; },
+  _coffeeDevice() { try { return localStorage.getItem('beshry_device_id') || 'local'; } catch (e) { return 'local'; } },
+  _coffeeCard(c) { return { ok: true, code: c.code, stamps: c.stamps, rewards: c.rewards, last_stamp_at: c.last_stamp_at, created_at: c.created_at }; },
+  async coffeeOpen() {
+    const k = API._coffee(); const dev = API._coffeeDevice();
+    let c = k.cards.find(x => x.device === dev);
+    if (!c) {
+      let code = '';
+      for (let i = 0; i < 60; i++) {
+        const t = String(10000 + Math.floor(Math.random() * 90000));
+        if (!k.cards.some(x => x.code === t)) { code = t; break; }
+      }
+      c = { code: code, device: dev, stamps: 1, rewards: 0, last_stamp_at: null, last_day: null, created_at: new Date().toISOString() };
+      k.cards.push(c); dbSave();
+    }
+    return API._coffeeCard(c);
+  },
+  async coffeeStatus(code) {
+    const c = API._coffee().cards.find(x => x.code === String(code || '').replace(/\D/g, ''));
+    return c ? API._coffeeCard(c) : { ok: false, error: 'not-found' };
+  },
+  async coffeeAttach(code) {
+    const k = API._coffee(); const dev = API._coffeeDevice();
+    const c = k.cards.find(x => x.code === String(code || '').replace(/\D/g, ''));
+    if (!c) return { ok: false, error: 'not-found' };
+    const other = k.cards.find(x => x.device === dev && x !== c);
+    if (other) {
+      if (other.stamps > 1 || other.rewards > 0) return { ok: false, error: 'device-busy' };
+      k.cards = k.cards.filter(x => x !== other);
+    }
+    c.device = dev; dbSave();
+    return API._coffeeCard(c);
+  },
+  async coffeeLookup(code) {
+    const c = API._coffee().cards.find(x => x.code === String(code || '').replace(/\D/g, ''));
+    if (!c) return { ok: false, error: 'not-found' };
+    const today = new Date().toISOString().slice(0, 10);
+    return Object.assign(API._coffeeCard(c), { stamped_today: c.last_day === today });
+  },
+  async coffeeStamp(code, byName) {
+    const c = API._coffee().cards.find(x => x.code === String(code || '').replace(/\D/g, ''));
+    if (!c) return { ok: false, error: 'not-found' };
+    const today = new Date().toISOString().slice(0, 10);
+    if (c.last_day === today) return { ok: false, error: 'already-today', code: c.code, stamps: c.stamps, rewards: c.rewards, last_stamp_at: c.last_stamp_at };
+    const kind = c.stamps >= 6 ? 'reward' : 'stamp';
+    c.stamps = kind === 'reward' ? 0 : c.stamps + 1;
+    if (kind === 'reward') c.rewards = (c.rewards || 0) + 1;
+    c.last_stamp_at = new Date().toISOString(); c.last_day = today; c.last_by = String(byName || '');
+    dbSave();
+    return { ok: true, type: kind, code: c.code, stamps: c.stamps, rewards: c.rewards, last_stamp_at: c.last_stamp_at };
+  }
 };
 
 /* ---------- أدوات مساعدة ---------- */
@@ -576,7 +651,8 @@ function waLink(phone, text) { return 'https://wa.me/2' + String(phone).replace(
     'updateProduct','addProduct','drivers','allDrivers','setDriverActive','setDriverPhone',
     'setDriverTempCode','addDriver','driverByCode','driver','driverCodeHashes','setDriverCode',
     'supervisorByCode','supervisorHasCode','setSupervisorCode','setSupervisorRecovery',
-    'checkSupervisorRecovery','createOrder','orders','order','updateOrder','track','handover','me','logout'];
+    'checkSupervisorRecovery','createOrder','orders','order','updateOrder','track','handover','me','logout',
+    'coffeeOpen','coffeeStatus','coffeeAttach','coffeeLookup','coffeeStamp'];
   NAMES.forEach(function (k) {
     var local = API[k], remote = SB[k];
     if (typeof local !== 'function' || typeof remote !== 'function') return;

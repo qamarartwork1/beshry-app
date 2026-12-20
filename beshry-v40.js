@@ -6,6 +6,8 @@ const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 
 const APP_VERSION = '1.0';
+/* رقم الشكاوي الرسمي — بيتقرا من بيانات المحل، ولو القاعدة لسه ماجابتوش بيظهر بالافتراضي ده */
+const COMPLAINTS_PHONE_DEFAULT = '01220668043';
 let SET = {};
 let session = null;            // {role:'supervisor'|'driver', id, name} | {role:'customer', phone}
 let cart = [];                 // [{pid,name,price,unit,qty}]
@@ -24,6 +26,11 @@ let prodId = null;        // الصنف المفتوح في شاشة التفا�
 let reviewOpen = false;   // خطوة مراجعة الطلب قبل الإرسال
 let draft = null;         // بيانات الفورم بين المراجعة والإرسال
 let trackOrder = null;    // الطلب المعروض في شاشة التتبع
+let coffee = null;        // كرت القهوة بتاع العميل (الكود + الختمات)
+let coffeeRefreshing = false;
+let cofUI = { code: '', res: null, busy: false };   // حالة شاشة الختم في لوحة المشرف
+const COFFEE_KEY = 'beshry_coffee';
+const COFFEE_MAX = 6;
 // آخر بيانات كتبها العميل في الفورم، عشان الفورم يفتكرها — مش حساب ولا تسجيل دخول
 
 
@@ -74,7 +81,8 @@ const ICO = {
   refresh: _I('<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4.4V10h-5.6"/>'),
   copy: _I('<rect x="8.6" y="8.6" width="11.8" height="11.8" rx="2.4"/><path d="M15.4 8.6V6.2a2.4 2.4 0 0 0-2.4-2.4H6.2a2.4 2.4 0 0 0-2.4 2.4v6.8a2.4 2.4 0 0 0 2.4 2.4h2.4"/>'),
   home: _I('<path d="M3.6 10.4 12 3.6l8.4 6.8v9.2a1.6 1.6 0 0 1-1.6 1.6H5.2a1.6 1.6 0 0 1-1.6-1.6z"/><path d="M9.4 21.2v-6.4h5.2v6.4"/>'),
-  star: _I('<path d="M12 3.4 14.7 9l6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.9 9.3 9z"/>')
+  star: _I('<path d="M12 3.4 14.7 9l6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.9 9.3 9z"/>'),
+  cup: _I('<path d="M5 8.4h11v5.2a4.6 4.6 0 0 1-4.6 4.6H9.6A4.6 4.6 0 0 1 5 13.6z"/><path d="M16 9.6h1.6a2.4 2.4 0 0 1 0 4.8H16"/><path d="M4 20.4h14"/>')
 };
 
 
@@ -137,6 +145,30 @@ function arDigits(v) {
     .replace(/[\u06F0-\u06F9]/g, c => String(c.charCodeAt(0) - 0x06F0));
 }
 function digitsOnly(v) { return arDigits(v).replace(/[^0-9]/g, ''); }
+
+/* رقم الشكاوي اللي بيتعرض للعميل: من بيانات المحل، وإلا الافتراضي */
+function complaintsPhone() { return digitsOnly(SET.complaints_phone || COMPLAINTS_PHONE_DEFAULT); }
+/* عرض الرقم بأرقام عربية زي باقي التطبيق */
+function arNum(v) { return String(v == null ? '' : v).replace(/[0-9]/g, d => String.fromCharCode(0x0660 + Number(d))); }
+/* وقت الختمة بصيغة عربية بتوقيت القاهرة — الكاشير بيقول للعميل إمتى اتختم */
+function arTime(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
+  } catch (e) { return ''; }
+}
+function arDay(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' });
+  } catch (e) { return ''; }
+}
+
+function complaintsRow(label) {
+  const ph = complaintsPhone();
+  if (!ph) return '';
+  return `<div class="lrow"><span>${esc(label || 'للشكاوي')}</span><b><a href="tel:${esc(ph)}" dir="ltr" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor">${arNum(ph)}</a></b></div>`;
+}
 
 function normAr(t) {
   return String(t || '')
@@ -561,6 +593,184 @@ function screenLogin() {
   </div>`;
 }
 
+/* ============================================================
+   كرت القهوة
+   العميل بيفتح التطبيق → كارت بكود شخصي و٦ خانات، أول ختمة هدية.
+   الكاشير بيدخّل الكود من لوحة الإدارة → الختمة بتتحسب على كارت العميل.
+   الختمة مرة واحدة في اليوم، والكارت لما يتم بيتصفّر وبتتسجل قهوة هدية.
+   ============================================================ */
+function coffeeSlots(n, big) {
+  const v = Math.max(0, Math.min(COFFEE_MAX, Number(n) || 0));
+  let h = '';
+  for (let i = 0; i < COFFEE_MAX; i++) {
+    h += '<span class="cc-slot' + (i < v ? ' on' : '') + '">' + (i < v ? ICO.cup : '') + '</span>';
+  }
+  return '<div class="cc-slots' + (big ? ' big' : '') + '">' + h + '</div>';
+}
+
+function coffeeCardHome() {
+  if (!coffee || !coffee.code) return '';
+  const n = Number(coffee.stamps) || 0;
+  const full = n >= COFFEE_MAX;
+  return `<button class="coffee-home" data-go="coffee">
+    <span class="ch-top">
+      <span class="ch-ico">${ICO.cup}</span>
+      <b>كرت القهوة</b>
+      <span class="ch-n">${arNum(n)}/${arNum(COFFEE_MAX)}</span>
+    </span>
+    ${coffeeSlots(n)}
+    <span class="ch-bot">
+      <span class="ch-code"><i>كودك</i><b dir="ltr">${arNum(coffee.code)}</b></span>
+      <span class="ch-go">${full ? 'قهوتك الهدية جاهزة' : 'اعرض الكارت'} ›</span>
+    </span>
+  </button>`;
+}
+
+function screenCoffee() {
+  if (!coffee || !coffee.code) {
+    return `<div class="wrap narrow">
+      <button class="back" data-go="cust">‹ رجوع للأصناف</button>
+      <h1 class="q">كرت القهوة</h1>
+      <p class="sub">بنجهز كرتك دلوقتي — محتاجين نت لحظة.</p>
+      <button class="btn primary wide" id="cofRefresh">حاول تاني</button>
+    </div>`;
+  }
+  const n = Number(coffee.stamps) || 0;
+  const full = n >= COFFEE_MAX;
+  const last = coffee.last_stamp_at
+    ? ('آخر ختمة: ' + arDay(coffee.last_stamp_at) + ' — ' + arTime(coffee.last_stamp_at))
+    : 'لسه مفيش ختمة من الكاشير';
+  return `
+  <div class="wrap narrow">
+    <button class="back" data-go="cust">‹ رجوع للأصناف</button>
+    <h1 class="q">كرت القهوة</h1>
+    <p class="sub">${full ? 'كارتك كامل — قهوتك الجاية هدية. قول للكاشير يختم.' : 'كل ختمة = قهوة من المحل. أول ختمة هدية مننا.'}</p>
+    <div class="coffee-big">
+      <div class="cb-head"><span class="cb-wm">${wordmark()}</span><span class="cb-n">${arNum(n)}/${arNum(COFFEE_MAX)}</span></div>
+      ${coffeeSlots(n, true)}
+      <div class="cb-codebox">
+        <i>كودك الشخصي — قوله للكاشير</i>
+        <b dir="ltr">${arNum(coffee.code)}</b>
+        <button class="btn sm" data-copy-code="1">انسخ الكود</button>
+      </div>
+      <div class="cb-meta"><span>${last}</span></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <b>إزاي بتاخد قهوتك؟</b>
+      <ol class="cof-steps">
+        <li>قول للكاشير الكود اللي فوق، أو ورّيه الشاشة.</li>
+        <li>الكاشير يدخّل الكود في لوحة الإدارة ويختم.</li>
+        <li>الختمة تظهر هنا — دوس «حدّث الختمات» لو مش باينة.</li>
+        <li>الورقة المطبوعة تتختم بإيد الكاشير كإثبات تاني.</li>
+      </ol>
+      <p class="tiny">ختمة واحدة كل يوم. لما الـ٦ خانات يتموا، القهوة الجاية هدية والكارت يبدأ من جديد.</p>
+    </div>
+    <button class="btn wide" id="cofRefresh" style="margin-top:12px">حدّث الختمات</button>
+    <button class="quiet" id="cofAttachToggle" style="margin-top:16px">عندك كود قديم من موبايل تاني؟</button>
+    <div id="cofAttachBox" class="cof-attach" hidden>
+      <div class="field" style="margin-top:10px"><label>كودك القديم</label>
+        <input id="cofAttachCode" inputmode="numeric" maxlength="6" placeholder="٥ أرقام" dir="ltr"></div>
+      <button class="btn primary wide" id="cofAttachBtn" style="margin-top:10px">اربط الكارت بالجهاز ده</button>
+    </div>
+  </div>`;
+}
+
+function coffeeResultHTML() {
+  const r = cofUI.res;
+  if (!r) return '';
+  if (r.kind === 'ok') {
+    const n = Number(r.stamps) || 0;
+    if (r.type === 'reward') {
+      return `<div class="cof-res ok"><b>قهوة هدية ✓</b>
+        <p>الكارت كان كامل — اتصفّر وبدأ من جديد. إجمالي الهدايا: ${arNum(r.rewards || 0)}</p>
+        ${coffeeSlots(0)}</div>`;
+    }
+    return `<div class="cof-res ok"><b>تم الختم ✓</b>
+      <p>الكارت بقى ${arNum(n)} من ${arNum(COFFEE_MAX)}${n >= COFFEE_MAX ? ' — القهوة الجاية هدية' : ''}</p>
+      ${coffeeSlots(n)}
+      <p class="tiny" style="margin-top:6px">اتختم ${arTime(r.last_stamp_at)}</p></div>`;
+  }
+  if (r.kind === 'look') {
+    const n = Number(r.stamps) || 0;
+    return `<div class="cof-res look"><b>كارت ${esc(r.code)}</b>
+      <p>${arNum(n)} من ${arNum(COFFEE_MAX)} ختمات — ${r.stamped_today ? ('اتختم النهاردة ' + arTime(r.last_stamp_at)) : 'جاهز للختم'}</p>
+      ${coffeeSlots(n)}</div>`;
+  }
+  const e = r.error || '';
+  let msg = 'حصلت مشكلة — جرّب تاني.';
+  if (e === 'empty') msg = 'اكتب كود العميل الأول.';
+  else if (e === 'not-found') msg = 'مفيش كارت بالكود ده. اتأكد من الأرقام.';
+  else if (e === 'already-today') msg = 'الكود ده اتختم النهاردة الساعة ' + arTime(r.last_stamp_at) + ' — الختمة بتتاخد مرة واحدة في اليوم.';
+  else if (e === 'offline') msg = 'مفيش اتصال بالقاعدة — جرّب تاني.';
+  else if (e === 'session') msg = 'الجلسة خلصت — سجّل دخول تاني.';
+  else if (e === 'device-busy') msg = 'الجهاز ده عليه كارت تاني فيه ختمات — مش هنستبدله.';
+  return `<div class="cof-res err"><b>مش هينفع</b><p>${esc(msg)}</p>${r.stamps != null ? coffeeSlots(r.stamps) : ''}</div>`;
+}
+
+function paintCoffeeRes() {
+  const el = $('#cofRes');
+  if (el) el.innerHTML = coffeeResultHTML();
+}
+
+function saveCoffeeCache() {
+  try { if (coffee) localStorage.setItem(COFFEE_KEY, JSON.stringify(coffee)); } catch (e) {}
+}
+function loadCoffeeCache() {
+  try { const r = JSON.parse(localStorage.getItem(COFFEE_KEY) || 'null'); if (r && r.code) coffee = r; } catch (e) {}
+}
+
+async function refreshCoffee(repaint) {
+  if (coffeeRefreshing) return;
+  coffeeRefreshing = true;
+  try {
+    const r = await API.coffeeOpen();
+    if (r && r.ok && r.code) { coffee = r; saveCoffeeCache(); }
+  } catch (e) {
+    /* مفيش نت: الكارت المحفوظ على الجهاز بيفضل زي ما هو */
+  }
+  coffeeRefreshing = false;
+  if (repaint) {
+    const app = $('#app');
+    if (app && route === 'coffee') app.innerHTML = screenCoffee();
+    else if (app && route === 'cust') render();
+  }
+}
+
+async function doCoffeeLookup() {
+  const inp = $('#cofCode');
+  const code = digitsOnly(inp ? inp.value : '');
+  if (!code) { cofUI.res = { kind: 'err', error: 'empty' }; paintCoffeeRes(); return; }
+  cofUI.code = code;
+  try {
+    const r = await API.coffeeLookup(code);
+    cofUI.res = (r && r.ok) ? Object.assign({ kind: 'look' }, r) : Object.assign({ kind: 'err' }, r || { error: 'offline' });
+  } catch (e) {
+    cofUI.res = { kind: 'err', error: (e && e.status === 403) ? 'session' : 'offline' };
+  }
+  paintCoffeeRes();
+}
+
+async function doCoffeeStamp() {
+  const inp = $('#cofCode');
+  const code = digitsOnly(inp ? inp.value : '');
+  if (!code) { cofUI.res = { kind: 'err', error: 'empty' }; paintCoffeeRes(); return; }
+  cofUI.code = code;
+  cofUI.res = null; cofUI.busy = true;
+  paintCoffeeRes();
+  try {
+    const r = await API.coffeeStamp(code, (session && session.name) || '');
+    cofUI.res = (r && r.ok) ? Object.assign({ kind: 'ok' }, r) : Object.assign({ kind: 'err' }, r || { error: 'offline' });
+  } catch (e) {
+    cofUI.res = { kind: 'err', error: (e && e.status === 403) ? 'session' : 'offline' };
+  }
+  cofUI.busy = false;
+  if (cofUI.res && cofUI.res.kind === 'ok') {
+    cofUI.code = '';
+    const i2 = $('#cofCode'); if (i2) i2.value = '';
+  }
+  paintCoffeeRes();
+}
+
 function screenCust() {
   const prods = window.__PRODS || [];
   const DEPT = ['بقالة','ألبان وأجبان','تلاجات','مخبوزات','مجمدات','لحوم ودواجن','خضار وفاكهة','مشروبات','مياه','سناكس','بسكوت وحلويات','منظفات','عناية شخصية','ورقيات ومستلزمات منزلية','مستلزمات أطفال'];
@@ -594,6 +804,7 @@ function screenCust() {
       <div class="hdr-rule"></div>
     </div>
     <div class="quick">${againChip(prods)}${freeChip()}</div>
+    ${coffeeCardHome()}
     <div class="search"><span class="sico">${ICO.search}</span><input id="q" placeholder="بتدور على إيه؟ لبن، أرز، شيبسي…" value="${esc(ui.q)}"></div>
     <div class="tiles">
       ${cats.map(c => `<button class="tile ${c === ui.cat ? 'on' : ''}" data-cat="${esc(c)}">
@@ -686,6 +897,11 @@ function screenTrack(order) {
       <p class="tiny" style="margin:8px 0 0">لو محتاج تطمن على الطلب، كلمه على الرقم ده.</p></div>` : ''}
     <div class="card" style="margin-top:12px"><div class="lrow2"><b>رقم طلبك</b><span class="code">${esc(order.code)}</span></div>
       <p class="tiny" style="margin:8px 0 0">احتفظ بالرقم ده — المحل بيعرفه بيه. مش محتاج تسجل دخول ولا تعمل حساب.</p></div>
+    <div class="card" style="margin-top:12px">
+      <div class="lrow"><span>المحل</span><b>${esc(SET.shop_name || 'بشري ماركت')}</b></div>
+      ${complaintsRow()}
+      <p class="tiny" style="margin:8px 0 0">لو فيه أي مشكلة في الطلب، كلمنا على رقم الشكاوي.</p>
+    </div>
     ${waBlocked ? '<div class="card" style="margin-top:12px;border-color:var(--bm-gold)"><b>واتساب مفتحش لوحده</b><p class="tiny" style="margin:6px 0 0">المتصفح منع الفتح التلقائي. اضغط الزرار الأسود تحت عشان تبعت الطلب للمحل.</p></div>' : ''}
     <a class="btn primary wide" style="margin-top:12px;display:block;text-align:center;text-decoration:none" href="${waLink(order, order.items || [])}" target="_blank" rel="noopener">ابعت الطلب على واتساب المحل</a>
     <button class="btn wide" style="margin-top:10px" data-go="cust">اطلب تاني</button>
@@ -715,6 +931,7 @@ function screenSup() {
       <button class="tab ${ui.supTab === 'drivers' ? 'on' : ''}" data-tab="drivers"><span class="t-ico">${ICO.bike}</span>الطيارين</button>
       <button class="tab ${ui.supTab === 'reports' ? 'on' : ''}" data-tab="reports"><span class="t-ico">${ICO.chart}</span>التقارير</button>
       <button class="tab ${ui.supTab === 'store' ? 'on' : ''}" data-tab="store"><span class="t-ico">${ICO.cart}</span>المتجر</button>
+      <button class="tab ${ui.supTab === 'coffee' ? 'on' : ''}" data-tab="coffee"><span class="t-ico">${ICO.cup}</span>القهوة</button>
     </div>
     <div id="supBody"></div>
   </div>`;
@@ -779,6 +996,7 @@ function screenAbout() {
       <p class="about-slogan">${esc(SET.slogan || 'كل اللي ناقصك، على بابك')}</p>
       <div class="lrow"><span>المحل</span><b>${esc(SET.shop_name)}</b></div>
       ${SET.shop_phone ? `<div class="lrow"><span>التليفون</span><b dir="ltr">${esc(SET.shop_phone)}</b></div>` : ''}
+      ${complaintsRow()}
       <div class="lrow"><span>النسخة</span><b>${esc(APP_VERSION)}</b></div>
       ${window.__LOCAL ? '<p class="tiny">نسخة معاينة محلية — بيانات الطلبات على الجهاز ده بس.</p>' : ''}
       <p class="tiny">بتطلب من غير حساب. بتتابع طلبك بكود الطلب وآخر ٤ أرقام من تليفونك.</p>
@@ -908,6 +1126,7 @@ async function render() {
   else if (route === 'track') { const o = trackOrder || (lastOrderId ? await API.order(lastOrderId) : null); app.innerHTML = o ? screenTrack(o) : emptyState('receipt', 'الطلب مش موجود', 'اتأكد من الكود وآخر ٤ أرقام من تليفونك'); }
   else if (route === 'prod') { window.__PRODS = await API.products(); app.innerHTML = screenProd(); }
   else if (route === 'myorders') { app.innerHTML = screenMyOrders(); }
+  else if (route === 'coffee') { app.innerHTML = screenCoffee(); refreshCoffee(true); }
   else if (route === 'sup') { app.innerHTML = screenSup(); await paintSup(); }
   else if (route === 'drv') { app.innerHTML = screenDrv(); await paintDrv(); }
   else if (route === 'about') { app.innerHTML = screenAbout(); }
@@ -921,6 +1140,21 @@ async function paintSup() {
   const body = $('#supBody');
   if (!body) return;
   if (window.__LOCAL) { body.innerHTML = emptyState('offline', 'مفيش اتصال بالقاعدة', 'جرّب تاني بعد شوية'); return; }
+  if (ui.supTab === 'coffee') {
+    body.innerHTML = `
+      <div class="card" style="margin-top:12px">
+        <div class="cof-head"><span class="cof-ico">${ICO.cup}</span><b>ختم قهوة</b></div>
+        <p class="tiny" style="margin:6px 0 0">اكتب كود العميل اللي على شاشته، اتأكد من الكارت، وبعدها اختم.</p>
+        <div class="field" style="margin-top:12px"><label>كود العميل</label>
+          <input id="cofCode" inputmode="numeric" maxlength="6" placeholder="مثال: ٤٨٣٩٢" dir="ltr" autocomplete="off"></div>
+        <div class="cof-btns">
+          <button class="btn" id="cofLook">اعرض الكارت</button>
+          <button class="btn primary" id="cofStamp"${cofUI.busy ? ' disabled' : ''}>${cofUI.busy ? 'بيختم…' : 'اختم القهوة'}</button>
+        </div>
+        <div id="cofRes" style="margin-top:12px">${coffeeResultHTML()}</div>
+      </div>`;
+    return;
+  }
   if (ui.supTab === 'orders') {
     const all = await API.orders({});
     const drivers = await API.drivers();
@@ -1020,6 +1254,7 @@ async function paintSup() {
         <div class="field"><label>اسم المشرف</label><input id="setSupName" value="${esc(SET.supervisor_name || (session && session.name) || '')}" placeholder="الاسم اللي يظهر في اللوحة"></div>
       </div>
       <div class="lrow" style="margin-top:10px"><span>كود الدخول</span><b>${SET.supervisor_code_hash ? 'محدد' : 'لسه ما اتحددش'}</b></div>
+      ${complaintsRow('رقم الشكاوي')}
       <button class="btn" id="codeChange" style="margin-top:10px">تغيير كودي</button>
       <button class="btn primary" id="shopSave" style="margin-top:12px">حفظ بيانات المحل</button>
       <button class="btn" id="backupBtn" style="margin-top:10px">تصدير نسخة احتياطية</button>
@@ -1276,6 +1511,39 @@ window.addEventListener('storage', function (e) {
 
 document.addEventListener('click', async e => {
   const t = e.target;
+
+  /* ===== كرت القهوة ===== */
+  if (t.closest('#cofStamp')) { await doCoffeeStamp(); return; }
+  if (t.closest('#cofLook')) { await doCoffeeLookup(); return; }
+  if (t.closest('#cofRefresh')) { await refreshCoffee(true); return; }
+  if (t.closest('[data-copy-code]')) {
+    const code = (coffee && coffee.code) || '';
+    try {
+      if (navigator.clipboard && code) { await navigator.clipboard.writeText(code); toast('الكود اتنسخ'); }
+      else toast('الكود: ' + arNum(code));
+    } catch (err) { toast('الكود: ' + arNum(code)); }
+    return;
+  }
+  if (t.closest('#cofAttachToggle')) {
+    const box = $('#cofAttachBox');
+    if (box) box.hidden = !box.hidden;
+    return;
+  }
+  if (t.closest('#cofAttachBtn')) {
+    const inp = $('#cofAttachCode');
+    const code = digitsOnly(inp ? inp.value : '');
+    if (!code) { toast('اكتب الكود الأول', 'err'); return; }
+    try {
+      const r = await API.coffeeAttach(code);
+      if (r && r.ok) {
+        coffee = r; saveCoffeeCache(); toast('الكارت اتربط بالجهاز ده');
+        const a = $('#app'); if (a && route === 'coffee') a.innerHTML = screenCoffee();
+      } else if (r && r.error === 'device-busy') toast('الجهاز ده عليه كارت تاني فيه ختمات', 'err');
+      else toast('مفيش كارت بالكود ده', 'err');
+    } catch (err) { toast('مفيش اتصال — جرّب تاني', 'err'); }
+    return;
+  }
+
   const goEl = t.closest('[data-go]');
   if (goEl) {
     if (goEl.dataset.go === 'login') { pin = ''; loginMode = 'pin'; }
@@ -1801,6 +2069,8 @@ async function boot() {
   if (session && session.role === 'supervisor') route = 'sup';
   else if (session && session.role === 'driver') route = 'drv';
   else route = 'cust';
+  loadCoffeeCache();
+  if (route === 'cust') await refreshCoffee(false);
   await render();
   /* لو الصفحة طلعت «مفيش اتصال»، أول ما النت يرجع بنعيد التحميل لوحدنا */
   if (window.__LOCAL) {
@@ -1811,4 +2081,10 @@ async function boot() {
     navigator.serviceWorker.register('beshry-sw.js').catch(() => {});
   }
 }
+/* الكاشير ختم والتطبيق في الخلفية؟ أول ما العميل يرجّع التطبيق، الختمة تبان */
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState !== 'visible') return;
+  if (route === 'coffee' || route === 'cust') refreshCoffee(true);
+});
+
 document.addEventListener('DOMContentLoaded', boot);
