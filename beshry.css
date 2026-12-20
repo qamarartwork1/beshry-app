@@ -690,3 +690,17 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .cp-on b{font-family:var(--bm-font-display);color:var(--bm-gold-text)}
 .cp-on span{margin-inline-start:auto;font-weight:700;color:var(--bm-success)}
 .cp-msg{margin:8px 0 0;font-size:12.5px;color:var(--bm-danger)}
+
+/* شريط الكوبون فوق السلة */
+.cp-bar{display:flex;gap:8px;align-items:center;margin:0 16px 8px;padding:10px 12px;border-radius:var(--bm-r-md);
+  background:var(--bm-gold-soft);border:1px dashed rgba(217,165,20,.7)}
+.cp-bar input{flex:1;min-width:0;height:42px;border-radius:var(--bm-r-sm);border:1px solid rgba(217,165,20,.7);
+  background:var(--bm-surface);padding:0 12px;font-size:15px}
+.cp-bar .btn.sm{flex:none;white-space:nowrap}
+.cp-bar.on{background:var(--bm-success-bg);border:1px solid #BFDCCD}
+.cp-bar.on b{font-family:var(--bm-font-display);font-size:13.5px;color:var(--bm-success);line-height:1.5}
+.cp-bar.on .quiet{flex:none;font-size:12.5px;color:var(--bm-danger);text-decoration:underline}
+.cp-msg{margin:0 16px 8px;font-size:12.5px;color:var(--bm-danger)}
+.olines{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 0}
+.cp-tag{background:var(--bm-success-bg);color:var(--bm-success);border-radius:var(--bm-r-pill);
+  padding:3px 9px;font-size:11.5px;font-weight:700}
