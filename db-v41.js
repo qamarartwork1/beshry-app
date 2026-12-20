@@ -413,11 +413,16 @@ const SB = {
   async customerOpen() {
     return await sbRpc('app_customer_open', { p_device: sbDeviceId() });
   },
-  async firstOrderCheck() {
-    return await sbRpc('first_order_check', { p_device: sbDeviceId() });
+  async firstOrderCheck(total) {
+    return await sbRpc('first_order_check', { p_device: sbDeviceId(), p_total: Number(total) || 0 });
   },
   async firstOrderApply(orderId, orderCode) {
     return await sbRpc('order_apply_first_order', {
+      p_device: sbDeviceId(), p_order: orderId, p_order_code: String(orderCode || '')
+    });
+  },
+  async streakApply(orderId, orderCode) {
+    return await sbRpc('order_streak_apply', {
       p_device: sbDeviceId(), p_order: orderId, p_order_code: String(orderCode || '')
     });
   },
@@ -428,6 +433,12 @@ const SB = {
     return await sbRpc('supervisor_customer_claim', {
       p_token: sbToken(), p_serial: Number(serial) || 0, p_by: String(byName || '')
     });
+  },
+  async campaignGet() {
+    return await sbRpc('supervisor_campaign_get', { p_token: sbToken() });
+  },
+  async campaignSet(patch) {
+    return await sbRpc('supervisor_campaign_set', { p_token: sbToken(), p: patch || {} });
   }
 };
 
@@ -670,9 +681,12 @@ const API = {
   /* خصم أول طلب وعدّاد العملاء في الوضع المحلي مش متاحين */
   async customerOpen() { return { ok: false, error: 'off' }; },
   async firstOrderCheck() { return { ok: true, eligible: false, amount: 0, reason: 'off' }; },
+  async streakApply() { return { ok: false, error: 'off' }; },
   async firstOrderApply() { return { ok: false, error: 'off' }; },
   async customersGet() { return { ok: false, error: 'off' }; },
-  async customerClaim() { return { ok: false, error: 'off' }; }
+  async customerClaim() { return { ok: false, error: 'off' }; },
+  async campaignGet() { return { ok: false, error: 'off' }; },
+  async campaignSet() { return { ok: false, error: 'off' }; }
 };
 
 /* ---------- أدوات مساعدة ---------- */
@@ -709,7 +723,7 @@ function waLink(phone, text) { return 'https://wa.me/2' + String(phone).replace(
     'checkSupervisorRecovery','createOrder','orders','order','updateOrder','track','handover','me','logout',
     'coffeeOpen','coffeeStatus','coffeeAttach','coffeeLookup','coffeeStamp',
     'couponCheck','couponApply','couponGet','couponSet',
-    'customerOpen','firstOrderCheck','firstOrderApply','customersGet','customerClaim'];
+    'customerOpen','firstOrderCheck','firstOrderApply','streakApply','customersGet','customerClaim','campaignGet','campaignSet'];
   NAMES.forEach(function (k) {
     var local = API[k], remote = SB[k];
     if (typeof local !== 'function' || typeof remote !== 'function') return;

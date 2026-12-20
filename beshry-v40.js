@@ -33,8 +33,9 @@ const COFFEE_KEY = 'beshry_coffee';
 const COFFEE_MAX = 6;
 let coupon = null;          // {code, amount} — الكوبون المطبق على السلة
 let couponNote = '';        // رسالة تحت خانة الكوبون
-let cust = null;            // {no, gift_amount, gift_claimed, total} — رقم العميل في التطبيق
-let firstOff = 0;           // خصم أول طلب المستحق على الجهاز ده (٠ = مفيش)
+let cust = null;            // {no, gift_amount, streak, ...} — رقم العميل والعروض بتاعته
+let firstEligible = false;  // العميل لسه ما استخدمش خصم أول طلب
+let firstOff = 0;           // خصم أول طلب المستحق على السلة الحالية (حسب مستواها)
 // آخر بيانات كتبها العميل في الفورم، عشان الفورم يفتكرها — مش حساب ولا تسجيل دخول
 
 
@@ -292,7 +293,16 @@ function couponOff() {
   return Math.min(cartTotal(), Math.max(0, Number(coupon.amount) || 0));
 }
 /* خصم أول طلب: بيتحسب على الإجمالي قبل الكوبون، ومجموع الخصمين مينزلش تحت الصفر */
-function firstOffNow() { return Math.min(cartTotal(), Math.max(0, Number(firstOff) || 0)); }
+function firstTierNow() {
+  if (!firstEligible || !cust) return 0;
+  const t = cartTotal();
+  const t1min = Number(cust.first_min) || 200, t1 = Number(cust.tier1_amount) || 25;
+  const t2min = Number(cust.tier2_min) || 500, t2 = Number(cust.tier2_amount) || 75;
+  if (t >= t2min) return t2;
+  if (t >= t1min) return t1;
+  return 0;
+}
+function firstOffNow() { return Math.min(cartTotal(), Math.max(0, firstTierNow())); }
 function cartPayable() { return Math.round(Math.max(0, cartTotal() - firstOffNow() - couponOff()) * 100) / 100; }
 function hmAr(hm) {
   const m = String(hm || '').match(/^(\d{1,2}):(\d{2})$/);
@@ -318,15 +328,16 @@ function couponMsg(r) {
    الرقم بيتاخد أول مرة الجهاز يفتح التطبيق، وخصم أول طلب بيتحقق قبل الطلب
    وبيتطبق بعده بدالة منفصلة (زي الكوبون) عشان order_create ما تتلمسش. */
 async function refreshCustomer() {
-  if (window.__LOCAL) { cust = null; firstOff = 0; return; }
+  if (window.__LOCAL) { cust = null; firstEligible = false; firstOff = 0; return; }
   try {
     const r = await API.customerOpen();
     if (r && r.ok) cust = r;
   } catch (e) {}
   try {
-    const f = await API.firstOrderCheck();
-    firstOff = (f && f.ok && f.eligible) ? Math.max(0, Number(f.amount) || 0) : 0;
-  } catch (e) { firstOff = 0; }
+    const f = await API.firstOrderCheck(0);
+    firstEligible = !!(f && f.ok && f.eligible);
+  } catch (e) { firstEligible = false; }
+  firstOff = firstTierNow();
 }
 
 /* رقم العميل على الرئيسية — والعميل اللي رقمه رقم الهدية بيشوف هديته */
@@ -337,9 +348,31 @@ function custBanner() {
     return `<div class="gift-banner">
       <b>إنت العميل رقم ${arNum(cust.no)} في بشري</b>
       <span>هديتك ${money(gift)} ج.م مستنياك في المحل — قول للكاشير إنك رقم ${arNum(cust.no)}.</span>
-    </div>`;
+    </div>` + streakChip();
   }
-  return `<div class="cust-no">إنت العميل رقم <b>${arNum(cust.no)}</b> في بشري</div>`;
+  return `<div class="cust-no">إنت العميل رقم <b>${arNum(cust.no)}</b> في بشري</div>` + promoNote() + streakChip();
+}
+
+/* سطر العروض: قبل الحملة بنقول إمتى بتبدأ، وبعدها بنقول إنها خلصت */
+function promoNote() {
+  if (!cust || cust.promo_open) return '';
+  const start = String(cust.campaign_start || '');
+  if (!start) return '';
+  const today = new Date().toISOString().slice(0, 10);
+  if (start > today) return `<div class="cust-no promo">عروض الافتتاح بتبدأ ${arDay(start + 'T00:00:00')} — خصم أول طلب وسلسلة ٧ أيام</div>`;
+  return `<div class="cust-no promo">حملة العروض خلصت — شكرًا لكل اللي شارك</div>`;
+}
+
+/* عدّاد السلسلة: «إنت في يوم ٣ من ٧» */
+function streakChip() {
+  /* العدّاد بقى كارت كامل فوق، فمش بنكرر السطر تحت */
+  return '';
+  if (!cust || !cust.promo_open) return '';
+  const d = Number(cust.streak) || 0, max = Number(cust.streak_days) || 7;
+  if (d <= 0) return '';
+  const left = Math.max(0, max - d);
+  return `<div class="cust-no streak">إنت في يوم <b>${arNum(d)}</b> من ${arNum(max)}` +
+    (left > 0 ? ` — فاضل ${arNum(left)} يوم وتاخد خصم ${money(cust.streak_amount || 50)} ج.م` : '') + '</div>';
 }
 
 /* سعر العرض بيظهر بس لو موجود وفعليًا أقل من السعر — غير كده مفيش بادج ولا سعر مشطوب */
@@ -668,6 +701,44 @@ function coffeeSlots(n, big) {
   return '<div class="cc-slots' + (big ? ' big' : '') + '">' + h + '</div>';
 }
 
+/* عدّاد السلسلة — ٧ سجمنتس بهوية المحل، في مكان كارت القهوة القديم */
+const STREAK_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>';
+const STREAK_GIFT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h16v3.2H4zM5.5 12.7h13V20H5.5zM12 9.5V20"/><path d="M12 9.5S10.8 5 8.4 5a2.2 2.2 0 0 0 0 4.5H12zM12 9.5s1.2-4.5 3.6-4.5a2.2 2.2 0 0 1 0 4.5H12z"/></svg>';
+
+function streakSegments(d, max) {
+  let h = '';
+  for (let i = 0; i < max; i++) {
+    const isLast = (i === max - 1);
+    const done = i < d;
+    const cur = (i === d);
+    const cls = 'sg' + (done ? ' done' : '') + (cur ? ' cur' : '') + (isLast ? ' gift' : '');
+    const inner = done ? STREAK_CHECK : (isLast ? STREAK_GIFT : '');
+    h += `<span class="${cls}">${inner}</span>`;
+  }
+  return `<div class="sh-seg">${h}</div>`;
+}
+
+function streakCardHome() {
+  if (!cust || !cust.no) return '';
+  const max = Number(cust.streak_days) || 7;
+  const open = !!cust.promo_open;
+  const d = open ? (Number(cust.streak) || 0) : 0;
+  const amt = Number(cust.streak_amount) || 50;
+  const start = String(cust.campaign_start || '');
+  const today = new Date().toISOString().slice(0, 10);
+  const foot = open
+    ? ('خصم ' + money(amt) + ' ج.م في اليوم السابع')
+    : (start && start > today ? ('الحملة بتبدأ ' + arDay(start + 'T00:00:00')) : 'الحملة خلصت');
+  return `<div class="streak-home${open ? '' : ' off'}">
+    <div class="sh-top">
+      <span class="sh-ttl">سلسلة ${arNum(max)} أيام</span>
+      <span class="sh-count">${arNum(d)} من ${arNum(max)}</span>
+    </div>
+    ${streakSegments(d, max)}
+    <div class="sh-foot">${foot}</div>
+  </div>`;
+}
+
 function coffeeCardHome() {
   if (!coffee || !coffee.code) return '';
   const n = Number(coffee.stamps) || 0;
@@ -761,6 +832,7 @@ function coffeeResultHTML() {
   if (e === 'empty') msg = 'اكتب كود العميل الأول.';
   else if (e === 'not-found') msg = 'مفيش كارت بالكود ده. اتأكد من الأرقام.';
   else if (e === 'already-today') msg = 'الكود ده اتختم النهاردة الساعة ' + arTime(r.last_stamp_at) + ' — الختمة بتتاخد مرة واحدة في اليوم.';
+  else if (e === 'streak-day') msg = 'العميل ده النهاردة يوم خصم سلسلة ٧ أيام — بياخد خصم بدل ختمة القهوة، فمفيش ختمة النهاردة.';
   else if (e === 'offline') msg = 'مفيش اتصال بالقاعدة — جرّب تاني.';
   else if (e === 'session') msg = 'الجلسة خلصت — سجّل دخول تاني.';
   else if (e === 'device-busy') msg = 'الجهاز ده عليه كارت تاني فيه ختمات — مش هنستبدله.';
@@ -864,7 +936,7 @@ function screenCust() {
       <div class="hdr-rule"></div>
     </div>
     <div class="quick">${againChip(prods)}${freeChip()}</div>
-    ${coffeeCardHome()}
+    ${streakCardHome()}
     ${custBanner()}
     <div class="search"><span class="sico">${ICO.search}</span><input id="q" placeholder="بتدور على إيه؟ لبن، أرز، شيبسي…" value="${esc(ui.q)}"></div>
     <div class="tiles">
@@ -992,7 +1064,7 @@ function screenSup() {
       <button class="tab ${ui.supTab === 'drivers' ? 'on' : ''}" data-tab="drivers"><span class="t-ico">${ICO.bike}</span>الطيارين</button>
       <button class="tab ${ui.supTab === 'reports' ? 'on' : ''}" data-tab="reports"><span class="t-ico">${ICO.chart}</span>التقارير</button>
       <button class="tab ${ui.supTab === 'store' ? 'on' : ''}" data-tab="store"><span class="t-ico">${ICO.cart}</span>المتجر</button>
-      <button class="tab ${ui.supTab === 'coffee' ? 'on' : ''}" data-tab="coffee"><span class="t-ico">${ICO.cup}</span>القهوة</button>
+      <button class="tab ${ui.supTab === 'coffee' ? 'on' : ''}" data-tab="coffee"><span class="t-ico">${ICO.cup}</span>السلسلة</button>
     </div>
     <div id="supBody"></div>
   </div>`;
@@ -1202,18 +1274,24 @@ async function paintSup() {
   if (!body) return;
   if (window.__LOCAL) { body.innerHTML = emptyState('offline', 'مفيش اتصال بالقاعدة', 'جرّب تاني بعد شوية'); return; }
   if (ui.supTab === 'coffee') {
-    body.innerHTML = `
-      <div class="card" style="margin-top:12px">
-        <div class="cof-head"><span class="cof-ico">${ICO.cup}</span><b>ختم قهوة</b></div>
-        <p class="tiny" style="margin:6px 0 0">اكتب كود العميل اللي على شاشته، اتأكد من الكارت، وبعدها اختم.</p>
-        <div class="field" style="margin-top:12px"><label>كود العميل</label>
-          <input id="cofCode" inputmode="numeric" maxlength="6" placeholder="مثال: ٤٨٣٩٢" dir="ltr" autocomplete="off"></div>
-        <div class="cof-btns">
-          <button class="btn" id="cofLook">اعرض الكارت</button>
-          <button class="btn primary" id="cofStamp"${cofUI.busy ? ' disabled' : ''}>${cofUI.busy ? 'بيختم…' : 'اختم القهوة'}</button>
+    /* تبويب السلسلة — الأختام بقت ورقية في المحل، الكارت اتشال من التطبيق */
+    let cs = null;
+    try { cs = await API.customersGet(); } catch (e) { cs = null; }
+    body.innerHTML = (cs && cs.ok)
+      ? `<div class="card" style="margin-top:12px">
+          <h3 class="h3">سلسلة ${arNum(cs.streak_days || 7)} أيام</h3>
+          <div class="lrow"><span>عملاء في السلسلة</span><b>${arNum(cs.in_streak)}</b></div>
+          <div class="lrow"><span>خدوا خصم اليوم السابع</span><b>${arNum(cs.streak_rewards)} مرة — ${money(cs.streak_sum || 0)} ج.م</b></div>
+          <div class="lrow"><span>إجمالي الخصومات</span><b>${money(cs.discounts_total || 0)} ج.م</b></div>
+          <div class="lrow"><span>حالة الحملة</span><b>${cs.promo_open ? 'شغالة' : (cs.campaign_active ? 'مستنية ميعادها' : 'مقفولة')}</b></div>
         </div>
-        <div id="cofRes" style="margin-top:12px">${coffeeResultHTML()}</div>
-      </div>`;
+        <div class="list" style="margin-top:12px">
+          ${(cs.streak_list || []).length ? (cs.streak_list || []).map(x => `<div class="card gift-row">
+              <span><b>عميل رقم ${arNum(x.serial)}</b><small>${x.streak > 0 ? 'يوم ' + arNum(x.streak) + ' من ' + arNum(cs.streak_days || 7) : 'لسه ما بدأش'}</small></span>
+              <span class="tiny">${x.rewards ? 'خد الخصم ' + arNum(x.rewards) + ' مرة' : ''}</span>
+            </div>`).join('') : '<p class="tiny" style="margin:0">مفيش عملاء في السلسلة لسه.</p>'}
+        </div>`
+      : emptyState('offline', 'مفيش اتصال بالقاعدة', 'جرّب تاني بعد شوية');
     return;
   }
   if (ui.supTab === 'orders') {
@@ -1298,7 +1376,10 @@ async function paintSup() {
     const custCard = (cr && cr.ok)
       ? `<div class="card" style="margin-top:12px"><h3 class="h3">عملاء التطبيق</h3>
           <div class="lrow"><span>عدد العملاء</span><b>${arNum(cr.total)} <small>(النهاردة ${arNum(cr.today)})</small></b></div>
-          <div class="lrow"><span>خصم أول طلب</span><b>${arNum(cr.first_used)} استخدام — ${money(cr.first_sum || 0)} ج.م</b></div>
+          <div class="lrow"><span>خصم أول طلب (٢٥/٧٥)</span><b>${arNum(cr.first_used)} استخدام — ${money(cr.first_sum || 0)} ج.م</b></div>
+          <div class="lrow"><span>في سلسلة ${arNum(cr.streak_days || 7)} أيام</span><b>${arNum(cr.in_streak)} عميل</b></div>
+          <div class="lrow"><span>خصم اليوم السابع</span><b>${arNum(cr.streak_rewards)} مرة — ${money(cr.streak_sum || 0)} ج.م</b></div>
+          <div class="lrow"><span>إجمالي الخصومات</span><b>${money(cr.discounts_total || 0)} ج.م</b></div>
           <div class="lrow"><span>هدية العميل رقم ${arNum(cr.gift_serial)}</span><b>${money(cr.gift_amount)} ج.م</b></div>
           ${(cr.gifts || []).length ? (cr.gifts || []).map(g => `<div class="gift-row">
               <span><b>عميل رقم ${arNum(g.serial)}</b><small>${g.claimed ? 'الهدية اتصرفت' + (g.claimed_by ? ' — ' + esc(g.claimed_by) : '') : 'هدية مستنية في المحل'}</small></span>
@@ -1314,6 +1395,8 @@ async function paintSup() {
   const me = (await API.me()) || {};
   let cp = null;
   try { cp = await API.couponGet(); } catch (e) { cp = null; }
+  let cpCamp = null;
+  try { cpCamp = await API.campaignGet(); } catch (e) { cpCamp = null; }
   body.innerHTML = `
     <div class="card" style="margin-top:12px">
       <label class="switch">
@@ -1327,6 +1410,25 @@ async function paintSup() {
       </div>
       <div class="field" style="margin-top:12px"><label>الشعار اللي تحت الاسم</label><input id="shopSlogan" value="${esc(SET.slogan || '')}" placeholder="كل اللي ناقصك، على بابك"></div>
       <button class="btn primary" id="freeSave" style="margin-top:12px">حفظ</button>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <h3 class="h3">حملة العروض</h3>
+      ${cpCamp && cpCamp.ok ? `
+      <div class="lrow"><span>الحالة</span><b>${cpCamp.open_now ? 'شغالة دلوقتي' : (cpCamp.active ? 'مستنية ميعادها' : 'مقفولة')}</b></div>
+      <div class="lrow"><span>فاضل</span><b>${arNum(cpCamp.days_left)} يوم</b></div>
+      <div class="grid2" style="margin-top:12px">
+        <div class="field"><label>تبدأ</label><input type="date" id="cmpStart" value="${esc(cpCamp.start || '')}"></div>
+        <div class="field"><label>تخلص</label><input type="date" id="cmpEnd" value="${esc(cpCamp.end || '')}"></div>
+      </div>
+      <label class="switch" style="margin-top:12px">
+        <input type="checkbox" id="cmpOn" ${cpCamp.active ? 'checked' : ''}>
+        <span class="sl"></span>
+        <span><b>الحملة مفعّلة</b><small>اقفلها في أي وقت — الخصومات تقف فورًا</small></span>
+      </label>
+      <button class="btn primary" id="cmpSave" style="margin-top:12px">حفظ الحملة</button>
+      <p class="tiny" style="margin:8px 0 0">خصم أول طلب: ${money(cpCamp.tier1_amount)} ج.م من ${money(cpCamp.first_min)}، و${money(cpCamp.tier2_amount)} ج.م من ${money(cpCamp.tier2_min)}. سلسلة ${arNum(cpCamp.streak_days)} أيام = ${money(cpCamp.streak_amount)} ج.م في اليوم السابع.</p>
+      ` : '<p class="tiny" style="margin:0">مفيش حملة متسجلة.</p>'}
     </div>
 
     <div class="card" style="margin-top:12px">
@@ -1449,9 +1551,12 @@ function closeCart(fromPop) {
 
 /* سطر خصم أول طلب — فوق السلة، وبان من غير سكرول */
 function firstOrderBarHTML() {
+  if (!firstEligible || !cust) return '';
   const fo = firstOffNow();
-  if (fo <= 0) return '';
-  return `<div class="cp-bar on fo"><b>خصم أول طلب من التطبيق −${money(fo)} ج.م اتطبق</b></div>`;
+  if (fo > 0) return `<div class="cp-bar on fo"><b>خصم أول طلب من التطبيق −${money(fo)} ج.م اتطبق</b></div>`;
+  const need = (Number(cust.first_min) || 200) - cartTotal();
+  if (need <= 0) return '';
+  return `<div class="cp-bar fo-hint"><b>ضيف ${money(need)} ج.م عشان تاخد خصم ${money(Number(cust.tier1_amount) || 25)} ج.م</b></div>`;
 }
 
 /* سطور الخصم فوق الإجمالي في السلة */
@@ -1602,13 +1707,22 @@ async function placeOrder() {
     return;
   }
   /* خصم أول طلب: التحقق قبل الطلب، والتطبيق بعده (دالة منفصلة، زي الكوبون) */
-  if (firstOff > 0) {
+  const foNow = firstOffNow();
+  if (foNow > 0) {
     try {
       const fo = await API.firstOrderApply(order.id, order.code);
       if (fo && fo.ok) { order.total = Number(fo.total) || order.total; }
     } catch (e) {}
     firstOff = 0;
   }
+  /* سلسلة ٧ أيام: بتتحسب بعد الخصم الأول، ولو اليوم السابع بتدي خصم ٥٠ بدل الختمة */
+  try {
+    const st = await API.streakApply(order.id, order.code);
+    if (st && st.ok && st.reward) {
+      order.total = Number(st.total) || order.total;
+      toast('خصم سلسلة ٧ أيام −' + money(st.amount) + ' ج.م اتطبق');
+    }
+  } catch (e) {}
   /* الكوبون: التحقق قبل الطلب، والخصم بعد ما الطلب يتسجل (دالة منفصلة) */
   if (coupon) {
     try {
@@ -1687,6 +1801,20 @@ document.addEventListener('click', async e => {
     return;
   }
   if (t.closest('#cpClear')) { coupon = null; couponNote = ''; paintCartSheet(); return; }
+  if (t.closest('#cmpSave')) {
+    const on = $('#cmpOn') ? $('#cmpOn').checked : false;
+    const start = $('#cmpStart') ? $('#cmpStart').value : '';
+    const end = $('#cmpEnd') ? $('#cmpEnd').value : '';
+    const btn = $('#cmpSave');
+    if (btn) { btn.disabled = true; btn.textContent = 'بيتحفظ…'; }
+    try {
+      const r = await API.campaignSet({ active: !!on, start: start, end: end });
+      if (r && r.ok) toast(r.open_now ? 'الحملة شغالة' : (r.active ? 'الحملة مستنية ميعادها' : 'الحملة اتقفلت'));
+      else toast(r && r.error === 'bad-range' ? 'التاريخ غلط — النهاية قبل البداية' : 'مش اتجفظ — جرّب تاني', 'err');
+    } catch (err) { toast('مفيش اتصال — جرّب تاني', 'err'); }
+    await paintSup();
+    return;
+  }
   if (t.closest('#cpSave')) {
     const on = $('#cpOn') ? $('#cpOn').checked : false;
     const from = $('#cpFrom') ? $('#cpFrom').value : '';

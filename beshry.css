@@ -720,3 +720,28 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .gift-row span{display:flex;flex-direction:column;gap:2px}
 .gift-row b{font-size:13.5px}
 .gift-row small{font-size:12px;color:var(--bm-muted,#7b7367)}
+
+/* ===== مستويات خصم أول طلب + سلسلة ٧ أيام (٢١ ديسمبر) ===== */
+.cp-bar.fo-hint{background:#F3F1EC;border:1px dashed #C9C1B2}
+.cp-bar.fo-hint b{color:#5A5347;font-size:12.5px;font-weight:600}
+.cust-no.streak{margin-top:-2px;color:#7A5B00}
+.cust-no.streak b{color:#6B4E00}
+.cust-no.promo{color:#8A6A00}
+
+/* ===== عدّاد سلسلة ٧ أيام (٢١ ديسمبر) ===== */
+.streak-home{margin:2px 16px 12px;padding:14px 14px 12px;border-radius:18px;
+  background:#061B29;border:1px solid rgba(217,165,20,.35);box-shadow:0 6px 18px rgba(6,27,41,.18)}
+.streak-home.off{opacity:.72}
+.sh-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.sh-ttl{font-family:var(--bm-font-display);font-size:14px;color:#FFC928;letter-spacing:.2px}
+.sh-count{font-size:12px;color:#E9DFC6;background:rgba(255,201,40,.14);border:1px solid rgba(217,165,20,.45);
+  border-radius:999px;padding:3px 10px;white-space:nowrap}
+.sh-seg{display:flex;gap:6px;align-items:stretch}
+.sh-seg .sg{flex:1 1 0;min-width:0;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.06);border:1px solid rgba(217,165,20,.28);color:#0B2A3C}
+.sh-seg .sg svg{width:16px;height:16px;display:block}
+.sh-seg .sg.done{background:linear-gradient(180deg,#FFC928,#D9A514);border-color:#FFC928;color:#061B29}
+.sh-seg .sg.cur{background:rgba(255,201,40,.12);border:2px solid #FFC928;box-shadow:0 0 0 3px rgba(255,201,40,.16)}
+.sh-seg .sg.gift{border-style:dashed;border-color:#D9A514;background:rgba(217,165,20,.10);color:#FFC928}
+.sh-seg .sg.gift.done{background:linear-gradient(180deg,#FFC928,#D9A514);color:#061B29;border-style:solid}
+.sh-foot{margin-top:10px;font-size:12.5px;color:#E9DFC6;text-align:center}
