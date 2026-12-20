@@ -287,6 +287,17 @@ function clearSession() {
 function cartCount() { return cart.reduce((a, i) => a + i.qty, 0); }
 function cartTotal() { return Math.round(cart.reduce((a, i) => a + i.price * i.qty, 0) * 100) / 100; }
 
+/* السجاير مستثناة من كل الخصومات ومن حساب الـ٢٠٠/٥٠٠ */
+function isCigCat(cat) { return /(سجا|سجائر|cig|tobacco)/i.test(String(cat || '')); }
+function prodCat(pid) {
+  const p = (window.__PRODS || []).find(x => x.id === pid);
+  return p ? p.cat : '';
+}
+function cartHasCig() { return cart.some(i => isCigCat(prodCat(i.pid))); }
+function cartEligibleTotal() {
+  return Math.round(cart.reduce((a, i) => a + (isCigCat(prodCat(i.pid)) ? 0 : i.price * i.qty), 0) * 100) / 100;
+}
+
 /* ===== الكوبون ===== */
 function couponOff() {
   if (!coupon) return 0;
@@ -295,7 +306,7 @@ function couponOff() {
 /* خصم أول طلب: بيتحسب على الإجمالي قبل الكوبون، ومجموع الخصمين مينزلش تحت الصفر */
 function firstTierNow() {
   if (!firstEligible || !cust) return 0;
-  const t = cartTotal();
+  const t = cartEligibleTotal();
   const t1min = Number(cust.first_min) || 200, t1 = Number(cust.tier1_amount) || 25;
   const t2min = Number(cust.tier2_min) || 500, t2 = Number(cust.tier2_amount) || 75;
   if (t >= t2min) return t2;
@@ -321,6 +332,7 @@ function couponMsg(r) {
   if (e === 'closed') return 'الكوبون شغال من ' + hmAr(r.from) + ' لحد ' + hmAr(r.to) + ' بس.';
   if (e === 'used') return 'الكوبون اتستخدم من الجهاز ده قبل كده.';
   if (e === 'order-locked') return 'الطلب اتقفل — مش ينفع يتضاف له خصم.';
+  if (e === 'no-eligible') return 'الكوبون ما بيتطبقش على السجاير — السلة مفيهاش حاجة تانية.';
   return 'الكوبون مش اتطبق — جرّب تاني.';
 }
 
@@ -334,7 +346,7 @@ async function refreshCustomer() {
     if (r && r.ok) cust = r;
   } catch (e) {}
   try {
-    const f = await API.firstOrderCheck(0);
+    const f = await API.firstOrderCheck(cartEligibleTotal());
     firstEligible = !!(f && f.ok && f.eligible);
   } catch (e) { firstEligible = false; }
   firstOff = firstTierNow();
@@ -917,7 +929,7 @@ async function doCoffeeStamp() {
 
 function screenCust() {
   const prods = window.__PRODS || [];
-  const DEPT = ['بقالة','ألبان وأجبان','تلاجات','مخبوزات','مجمدات','لحوم ودواجن','خضار وفاكهة','مشروبات','مياه','سناكس','بسكوت وحلويات','منظفات','عناية شخصية','ورقيات ومستلزمات منزلية','مستلزمات أطفال'];
+  const DEPT = ['بقالة','ألبان وأجبان','تلاجات','مخبوزات','مجمدات','لحوم ودواجن','خضار وفاكهة','مشروبات','مياه','سناكس','بسكوت وحلويات','سجاير','منظفات','عناية شخصية','ورقيات ومستلزمات منزلية','مستلزمات أطفال'];
   const present = new Set(prods.map(p => p.cat));
   const cats = ['الكل', ...DEPT.filter(d => present.has(d)), ...[...present].filter(c => DEPT.indexOf(c) === -1)];
   const term = normAr(ui.q);
@@ -1566,7 +1578,7 @@ function firstOrderBarHTML() {
   if (!firstEligible || !cust) return '';
   const fo = firstOffNow();
   if (fo > 0) return `<div class="cp-bar on fo"><b>خصم أول طلب من التطبيق −${money(fo)} ج.م اتطبق</b></div>`;
-  const need = (Number(cust.first_min) || 200) - cartTotal();
+  const need = (Number(cust.first_min) || 200) - cartEligibleTotal();
   if (need <= 0) return '';
   return `<div class="cp-bar fo-hint"><b>ضيف ${money(need)} ج.م عشان تاخد خصم ${money(Number(cust.tier1_amount) || 25)} ج.م</b></div>`;
 }
@@ -1576,7 +1588,8 @@ function cartDiscountLines() {
   if (!cart.length) return '';
   const fo = firstOffNow();
   if (fo <= 0 && !coupon) return '';
-  return `<div class="lrow small"><span>قبل الخصم</span><b>${money(cartTotal())} ج.م</b></div>`
+  return (cartHasCig() ? `<div class="lrow small"><span>السجاير مستثناة من الخصم</span><b>${money(cartTotal() - cartEligibleTotal())} ج.م</b></div>` : '')
+    + `<div class="lrow small"><span>قبل الخصم</span><b>${money(cartTotal())} ج.م</b></div>`
     + (fo > 0 ? `<div class="lrow small" style="color:var(--bm-success)"><span>خصم أول طلب من التطبيق</span><b>−${money(fo)} ج.م</b></div>` : '')
     + (coupon ? `<div class="lrow small" style="color:var(--bm-success)"><span>خصم ${esc(coupon.code)}</span><b>−${money(couponOff())} ج.م</b></div>` : '');
 }
