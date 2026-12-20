@@ -729,22 +729,30 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .cust-no.promo{color:#8A6A00}
 
 /* ===== عدّاد سلسلة ٧ أيام (٢١ ديسمبر) ===== */
-.streak-home{margin:2px 16px 12px;padding:14px 14px 12px;border-radius:18px;
-  background:#061B29;border:1px solid rgba(217,165,20,.35);box-shadow:0 6px 18px rgba(6,27,41,.18)}
+.streak-home{margin:2px 16px 12px;padding:16px 14px 13px;border-radius:20px;
+  background:#061B29;border:1px solid #D9A514;box-shadow:0 8px 20px rgba(6,27,41,.22)}
 .streak-home.off{opacity:.72}
-.sh-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
-.sh-ttl{font-family:var(--bm-font-display);font-size:14px;color:#FFC928;letter-spacing:.2px}
-.sh-count{font-size:12px;color:#E9DFC6;background:rgba(255,201,40,.14);border:1px solid rgba(217,165,20,.45);
-  border-radius:999px;padding:3px 10px;white-space:nowrap}
-.sh-seg{display:flex;gap:6px;align-items:stretch}
-.sh-seg .sg{flex:1 1 0;min-width:0;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;
-  background:rgba(255,255,255,.06);border:1px solid rgba(217,165,20,.28);color:#0B2A3C}
-.sh-seg .sg svg{width:16px;height:16px;display:block}
+.sh-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.sh-ttl{font-family:var(--bm-font-display);font-size:15px;color:#F8F7F2;letter-spacing:.2px}
+.sh-count{font-size:12px;color:#FFC928;background:transparent;border:1px solid #D9A514;
+  border-radius:999px;padding:4px 12px;white-space:nowrap}
+.sh-seg{display:flex;gap:5px;align-items:stretch}
+.sh-seg .sg{flex:1 1 0;min-width:0;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;
+  background:#0C3445;border:1px solid rgba(217,165,20,.35);color:rgba(248,247,242,.70)}
+.sh-seg .sg i{font-style:normal;font-size:14px;font-weight:700;line-height:1}
+.sh-seg .sg svg{width:18px;height:18px;display:block}
 .sh-seg .sg.done{background:linear-gradient(180deg,#FFC928,#D9A514);border-color:#FFC928;color:#061B29}
-.sh-seg .sg.cur{background:rgba(255,201,40,.12);border:2px solid #FFC928;box-shadow:0 0 0 3px rgba(255,201,40,.16)}
-.sh-seg .sg.gift{border-style:dashed;border-color:#D9A514;background:rgba(217,165,20,.10);color:#FFC928}
-.sh-seg .sg.gift.done{background:linear-gradient(180deg,#FFC928,#D9A514);color:#061B29;border-style:solid}
-.sh-foot{margin-top:10px;font-size:12.5px;color:#E9DFC6;text-align:center}
+.sh-seg .sg.cur{border:2px solid #FFC928;color:#FFC928}
+.sh-seg .sg.cur i{font-size:15px}
+.sh-seg .sg.gift{border:2px dashed #D9A514;flex-direction:column;gap:1px}
+.sh-seg .sg.gift svg{width:20px;height:20px;color:#FFC928}
+.sh-seg .sg.gift i{font-size:10.5px;color:rgba(248,247,242,.70)}
+.sh-seg .sg.gift.done{background:linear-gradient(180deg,#FFC928,#D9A514);border-style:solid;color:#061B29}
+.sh-foot{margin-top:11px;font-size:12.5px;color:rgba(248,247,242,.70);text-align:center}
+.sh-foot b{color:#FFC928;font-weight:700}
+@media (max-width:360px){ .streak-home{padding:14px 10px 11px} .sh-seg{gap:4px}
+  .sh-seg .sg{height:42px;border-radius:11px} .sh-seg .sg i{font-size:12.5px}
+  .sh-seg .sg svg{width:16px;height:16px} }
 
 /* التابات على الموبايل: من غير أيقونات عشان الكلام ما يتقصش */
 @media (max-width:430px){
