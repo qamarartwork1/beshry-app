@@ -24,6 +24,7 @@ const SEED_SETTINGS = {
   shop_name: 'بشري ماركت',
   shop_phone: '',
   shop_email: '',
+  complaints_phone: '01220668043',   /* رقم الشكاوي الرسمي */
   slogan: '',
   supervisor_name: '',
   supervisor_phone: '',
@@ -204,6 +205,7 @@ const SB = {
   async settings() { const st = await sbRpc('supervisor_state', {});
     return {
       shop_name: st.shop_name || '', shop_phone: st.shop_phone || '', shop_email: st.shop_email || '', slogan: st.slogan || '',
+      complaints_phone: st.complaints_phone || '',
       supervisor_name: '', supervisor_phone: '',   /* الاسم مش بيتقرا من الدالة المفتوحة — بييجي من جلسة المشرف */
       supervisor_code_hash: st.has_code ? 'sb' : '',
       supervisor_recovery_hash: '',
@@ -216,6 +218,7 @@ const SB = {
     if ('shop_name' in patch) p.shop_name = patch.shop_name;
     if ('shop_phone' in patch) p.shop_phone = patch.shop_phone;
     if ('shop_email' in patch) p.shop_email = patch.shop_email;
+    if ('complaints_phone' in patch) p.complaints_phone = patch.complaints_phone;
     if ('slogan' in patch) p.slogan = patch.slogan;
     if ('supervisor_name' in patch) p.supervisor_name = patch.supervisor_name;
     if ('free_delivery' in patch) p.free_delivery = patch.free_delivery === 'on';
