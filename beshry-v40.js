@@ -342,15 +342,16 @@ async function refreshCustomer() {
 
 /* رقم العميل على الرئيسية — والعميل اللي رقمه رقم الهدية بيشوف هديته */
 function custBanner() {
-  if (!cust || !cust.no) return '';
+  /* مفيش سطر رقم عميل ولا تكرار للعدّاد — العدّاد فوق لوحده */
+  if (!cust) return '';
   const gift = Number(cust.gift_amount) || 0;
   if (gift > 0) {
     return `<div class="gift-banner">
       <b>إنت العميل رقم ${arNum(cust.no)} في بشري</b>
       <span>هديتك ${money(gift)} ج.م مستنياك في المحل — قول للكاشير إنك رقم ${arNum(cust.no)}.</span>
-    </div>` + streakChip();
+    </div>`;
   }
-  return `<div class="cust-no">إنت العميل رقم <b>${arNum(cust.no)}</b> في بشري</div>` + promoNote() + streakChip();
+  return '';
 }
 
 /* سطر العروض: قبل الحملة بنقول إمتى بتبدأ، وبعدها بنقول إنها خلصت */
