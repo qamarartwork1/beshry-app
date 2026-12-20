@@ -736,7 +736,7 @@ function streakSegments(d, max) {
     const done = i < d;
     const cur = (i === d);
     const cls = 'sg' + (done ? ' done' : '') + (cur ? ' cur' : '') + (isLast ? ' gift' : '');
-    const inner = done ? STREAK_CHECK : (isLast ? STREAK_GIFT : '');
+    const inner = done ? STREAK_CHECK : (isLast ? STREAK_GIFT + '<i>' + arNum(i + 1) + '</i>' : '<i>' + arNum(i + 1) + '</i>');
     h += `<span class="${cls}">${inner}</span>`;
   }
   return `<div class="sh-seg">${h}</div>`;
@@ -750,15 +750,18 @@ function streakCardHome() {
   const amt = Number(cust.streak_amount) || 50;
   const start = String(cust.campaign_start || '');
   const today = new Date().toISOString().slice(0, 10);
-  const foot = open
-    ? ('خصم ' + money(amt) + ' ج.م في اليوم السابع')
-    : (start && start > today ? ('الحملة بتبدأ ' + arDay(start + 'T00:00:00')) : 'الحملة خلصت');
+  const left = Math.max(0, max - d);
+  let foot;
+  if (!open) foot = (start && start > today ? ('الحملة بتبدأ ' + arDay(start + 'T00:00:00')) : 'الحملة خلصت');
+  else if (left <= 0) foot = 'النهاردة يوم الخصم — <b>' + money(amt) + ' ج.م</b> مع الأوردر';
+  else if (left === 1) foot = 'فاضل يوم واحد على خصم <b>' + money(amt) + ' ج.م</b>';
+  else foot = 'فاضل ' + arNum(left) + ' أيام على خصم <b>' + money(amt) + ' ج.م</b>';
   return `<div class="streak-home${open ? '' : ' off'}">
     <div class="sh-top">
       <span class="sh-ttl">سلسلة ${arNum(max)} أيام</span>
       <span class="sh-count">${arNum(d)} من ${arNum(max)}</span>
     </div>
-    ${streakSegments(d, max)}
+    ${streakSegments(open ? d : -1, max)}
     <div class="sh-foot">${foot}</div>
   </div>`;
 }
@@ -931,7 +934,8 @@ function screenCust() {
   const prods = window.__PRODS || [];
   const DEPT = ['بقالة','ألبان وأجبان','تلاجات','مخبوزات','مجمدات','لحوم ودواجن','خضار وفاكهة','مشروبات','مياه','سناكس','بسكوت وحلويات','سجاير','منظفات','عناية شخصية','ورقيات ومستلزمات منزلية','مستلزمات أطفال'];
   const present = new Set(prods.map(p => p.cat));
-  const cats = ['الكل', ...DEPT.filter(d => present.has(d)), ...[...present].filter(c => DEPT.indexOf(c) === -1)];
+  /* «سجاير» قسم مستقل وظاهر دايمًا حتى لو فاضي — بنملّيه من لستة أحمد */
+  const cats = ['الكل', ...DEPT.filter(d => present.has(d) || d === 'سجاير'), ...[...present].filter(c => DEPT.indexOf(c) === -1)];
   const term = normAr(ui.q);
   const list = prods.filter(p => {
     /* لو فيه كلمة بحث، البحث بيمشي على كل الأقسام — القسم بيتجاهل.
@@ -969,7 +973,7 @@ function screenCust() {
         <span class="tile-t">${esc(c)}</span>
       </button>`).join('')}
     </div>
-    ${ui.cat !== 'الكل' ? '<div class="secrow"><b>' + esc(ui.cat) + '</b><span>' + list.length + ' صنف</span></div>' : ''}
+    ${ui.cat !== 'الكل' ? '<div class="secrow"><b>' + esc(ui.cat) + '</b><span>' + (list.length ? list.length + ' صنف' : 'قريب') + '</span></div>' : ''}
     ${ui.cat !== 'الكل' && list.some(p => p.sub) ? '<div class="subrow">' + Array.from(new Set(list.map(p => p.sub).filter(Boolean))).map(sb => '<span class="subchip">' + esc(sb) + '</span>').join('') + '</div>' : ''}
     <div class="grid">
       ${list.length ? list.map(p => {
@@ -984,7 +988,9 @@ function screenCust() {
                 : `<button class="add" data-inc="${p.id}" aria-label="أضف ${esc(p.name)}">+</button>`}
           </div>
         </article>`;
-      }).join('') : emptyState('search', 'مفيش صنف بالاسم ده', 'جرب كلمة تانية أو اختار قسم من فوق')}
+      }).join('') : (ui.cat === 'سجاير' && !term
+          ? emptyState('box', 'منتجات السجاير بتتضاف قريب', 'بنجهّز القائمة والأسعار — هتلاقيها هنا قريب')
+          : emptyState('search', 'مفيش صنف بالاسم ده', 'جرب كلمة تانية أو اختار قسم من فوق'))}
     </div>
     <div class="admin-door"><button class="quiet" data-go="about">عن التطبيق</button></div>
     <nav class="custfoot">
@@ -1580,7 +1586,10 @@ function firstOrderBarHTML() {
   if (fo > 0) return `<div class="cp-bar on fo"><b>خصم أول طلب من التطبيق −${money(fo)} ج.م اتطبق</b></div>`;
   const need = (Number(cust.first_min) || 200) - cartEligibleTotal();
   if (need <= 0) return '';
-  return `<div class="cp-bar fo-hint"><b>ضيف ${money(need)} ج.م عشان تاخد خصم ${money(Number(cust.tier1_amount) || 25)} ج.م</b></div>`;
+  const amt = money(Number(cust.tier1_amount) || 25);
+  /* لو السلة فيها سجاير، لازم نقول إنها مش بتتحسب — غير كده العميل يضيف سجاير أكتر ومايجيلوش خصم */
+  if (cartHasCig()) return `<div class="cp-bar fo-hint"><b>السجاير مش بتتحسب في الخصم — ضيف ${money(need)} ج.م من باقي الأقسام عشان تاخد خصم ${amt} ج.م</b></div>`;
+  return `<div class="cp-bar fo-hint"><b>ضيف ${money(need)} ج.م عشان تاخد خصم ${amt} ج.م</b></div>`;
 }
 
 /* سطور الخصم فوق الإجمالي في السلة */
