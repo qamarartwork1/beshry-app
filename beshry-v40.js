@@ -702,6 +702,17 @@ function coffeeSlots(n, big) {
   return '<div class="cc-slots' + (big ? ' big' : '') + '">' + h + '</div>';
 }
 
+/* حالة الحملة بالتاريخ: شغالة / مستنية ميعادها / خلصت / مقفولة */
+function campaignState(c) {
+  if (!c) return '';
+  if (c.open_now) return 'شغالة';
+  if (!c.active) return 'مقفولة';
+  const today = String(c.today || ''), start = String(c.start || ''), end = String(c.end || '');
+  if (start && today && today < start) return 'مستنية ميعادها';
+  if (end && today && today > end) return 'خلصت';
+  return 'مقفولة';
+}
+
 /* عدّاد السلسلة — ٧ سجمنتس بهوية المحل، في مكان كارت القهوة القديم */
 const STREAK_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>';
 const STREAK_GIFT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h16v3.2H4zM5.5 12.7h13V20H5.5zM12 9.5V20"/><path d="M12 9.5S10.8 5 8.4 5a2.2 2.2 0 0 0 0 4.5H12zM12 9.5s1.2-4.5 3.6-4.5a2.2 2.2 0 0 1 0 4.5H12z"/></svg>';
@@ -1284,7 +1295,7 @@ async function paintSup() {
           <div class="lrow"><span>عملاء في السلسلة</span><b>${arNum(cs.in_streak)}</b></div>
           <div class="lrow"><span>خدوا خصم اليوم السابع</span><b>${arNum(cs.streak_rewards)} مرة — ${money(cs.streak_sum || 0)} ج.م</b></div>
           <div class="lrow"><span>إجمالي الخصومات</span><b>${money(cs.discounts_total || 0)} ج.م</b></div>
-          <div class="lrow"><span>حالة الحملة</span><b>${cs.promo_open ? 'شغالة' : (cs.campaign_active ? 'مستنية ميعادها' : 'مقفولة')}</b></div>
+          <div class="lrow"><span>حالة الحملة</span><b>${campaignState({ open_now: cs.promo_open, active: cs.campaign_active, today: new Date().toISOString().slice(0,10), start: cs.campaign_start, end: cs.campaign_end })}</b></div>
         </div>
         <div class="list" style="margin-top:12px">
           ${(cs.streak_list || []).length ? (cs.streak_list || []).map(x => `<div class="card gift-row">
@@ -1416,7 +1427,7 @@ async function paintSup() {
     <div class="card" style="margin-top:12px">
       <h3 class="h3">حملة العروض</h3>
       ${cpCamp && cpCamp.ok ? `
-      <div class="lrow"><span>الحالة</span><b>${cpCamp.open_now ? 'شغالة دلوقتي' : (cpCamp.active ? 'مستنية ميعادها' : 'مقفولة')}</b></div>
+      <div class="lrow"><span>الحالة</span><b>${campaignState(cpCamp)}</b></div>
       <div class="lrow"><span>فاضل</span><b>${arNum(cpCamp.days_left)} يوم</b></div>
       <div class="grid2" style="margin-top:12px">
         <div class="field"><label>تبدأ</label><input type="date" id="cmpStart" value="${esc(cpCamp.start || '')}"></div>
