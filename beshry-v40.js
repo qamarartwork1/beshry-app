@@ -33,6 +33,8 @@ const COFFEE_KEY = 'beshry_coffee';
 const COFFEE_MAX = 6;
 let coupon = null;          // {code, amount} — الكوبون المطبق على السلة
 let couponNote = '';        // رسالة تحت خانة الكوبون
+let cust = null;            // {no, gift_amount, gift_claimed, total} — رقم العميل في التطبيق
+let firstOff = 0;           // خصم أول طلب المستحق على الجهاز ده (٠ = مفيش)
 // آخر بيانات كتبها العميل في الفورم، عشان الفورم يفتكرها — مش حساب ولا تسجيل دخول
 
 
@@ -289,7 +291,9 @@ function couponOff() {
   if (!coupon) return 0;
   return Math.min(cartTotal(), Math.max(0, Number(coupon.amount) || 0));
 }
-function cartPayable() { return Math.round((cartTotal() - couponOff()) * 100) / 100; }
+/* خصم أول طلب: بيتحسب على الإجمالي قبل الكوبون، ومجموع الخصمين مينزلش تحت الصفر */
+function firstOffNow() { return Math.min(cartTotal(), Math.max(0, Number(firstOff) || 0)); }
+function cartPayable() { return Math.round(Math.max(0, cartTotal() - firstOffNow() - couponOff()) * 100) / 100; }
 function hmAr(hm) {
   const m = String(hm || '').match(/^(\d{1,2}):(\d{2})$/);
   if (!m) return hm || '';
@@ -308,6 +312,34 @@ function couponMsg(r) {
   if (e === 'used') return 'الكوبون اتستخدم من الجهاز ده قبل كده.';
   if (e === 'order-locked') return 'الطلب اتقفل — مش ينفع يتضاف له خصم.';
   return 'الكوبون مش اتطبق — جرّب تاني.';
+}
+
+/* ===== رقم العميل + خصم أول طلب =====
+   الرقم بيتاخد أول مرة الجهاز يفتح التطبيق، وخصم أول طلب بيتحقق قبل الطلب
+   وبيتطبق بعده بدالة منفصلة (زي الكوبون) عشان order_create ما تتلمسش. */
+async function refreshCustomer() {
+  if (window.__LOCAL) { cust = null; firstOff = 0; return; }
+  try {
+    const r = await API.customerOpen();
+    if (r && r.ok) cust = r;
+  } catch (e) {}
+  try {
+    const f = await API.firstOrderCheck();
+    firstOff = (f && f.ok && f.eligible) ? Math.max(0, Number(f.amount) || 0) : 0;
+  } catch (e) { firstOff = 0; }
+}
+
+/* رقم العميل على الرئيسية — والعميل اللي رقمه رقم الهدية بيشوف هديته */
+function custBanner() {
+  if (!cust || !cust.no) return '';
+  const gift = Number(cust.gift_amount) || 0;
+  if (gift > 0) {
+    return `<div class="gift-banner">
+      <b>إنت العميل رقم ${arNum(cust.no)} في بشري</b>
+      <span>هديتك ${money(gift)} ج.م مستنياك في المحل — قول للكاشير إنك رقم ${arNum(cust.no)}.</span>
+    </div>`;
+  }
+  return `<div class="cust-no">إنت العميل رقم <b>${arNum(cust.no)}</b> في بشري</div>`;
 }
 
 /* سعر العرض بيظهر بس لو موجود وفعليًا أقل من السعر — غير كده مفيش بادج ولا سعر مشطوب */
@@ -833,6 +865,7 @@ function screenCust() {
     </div>
     <div class="quick">${againChip(prods)}${freeChip()}</div>
     ${coffeeCardHome()}
+    ${custBanner()}
     <div class="search"><span class="sico">${ICO.search}</span><input id="q" placeholder="بتدور على إيه؟ لبن، أرز، شيبسي…" value="${esc(ui.q)}"></div>
     <div class="tiles">
       ${cats.map(c => `<button class="tile ${c === ui.cat ? 'on' : ''}" data-cat="${esc(c)}">
@@ -1203,7 +1236,7 @@ async function paintSup() {
             <div class="oname">${esc(o.customer_name)} — <span dir="ltr">${esc(o.customer_phone)}</span></div>
             <div class="oaddr">${esc(o.address)}</div>
             <div class="oitems">${o.items.map(i => qty(i.qty) + '× ' + esc(i.name)).join(' · ')}</div>
-            ${o.discount ? `<div class="olines"><span class="cp-tag">كوبون حظ٢٥ −${money(o.discount)} ج.م</span><span class="tiny">قبل الخصم ${money(o.total + o.discount)} ج.م</span></div>` : ''}
+            ${(o.discount_first || o.discount) ? `<div class="olines">${o.discount_first ? `<span class="cp-tag fo-tag">خصم أول طلب −${money(o.discount_first)} ج.م</span>` : ''}${o.discount ? `<span class="cp-tag">كوبون حظ٢٥ −${money(o.discount)} ج.م</span>` : ''}<span class="tiny">قبل الخصم ${money(o.total + (o.discount || 0) + (o.discount_first || 0))} ج.م</span></div>` : ''}
             <div class="ofoot">
               <b class="otot">${money(o.total)} ج.م</b>
               ${o.status === 'new' ? `<div class="assignrow">${
@@ -1252,6 +1285,8 @@ async function paintSup() {
   if (ui.supTab === 'reports') {
     let cpRep = null;
     try { cpRep = await API.couponGet(); } catch (e) { cpRep = null; }
+    let cr = null;
+    try { cr = await API.customersGet(); } catch (e) { cr = null; }
     const repHtml = await reportHTML();
     const cpCard = (cpRep && cpRep.ok)
       ? `<div class="card" style="margin-top:12px"><h3 class="h3">كوبون حظ٢٥</h3>
@@ -1260,7 +1295,19 @@ async function paintSup() {
           <div class="lrow"><span>الحالة</span><b>${cpRep.active ? (cpRep.open_now ? 'شغال دلوقتي' : 'مفتوح بس برة الساعة') : 'مقفول'}</b></div>
         </div>`
       : '';
-    body.innerHTML = repHtml + cpCard;
+    const custCard = (cr && cr.ok)
+      ? `<div class="card" style="margin-top:12px"><h3 class="h3">عملاء التطبيق</h3>
+          <div class="lrow"><span>عدد العملاء</span><b>${arNum(cr.total)} <small>(النهاردة ${arNum(cr.today)})</small></b></div>
+          <div class="lrow"><span>خصم أول طلب</span><b>${arNum(cr.first_used)} استخدام — ${money(cr.first_sum || 0)} ج.م</b></div>
+          <div class="lrow"><span>هدية العميل رقم ${arNum(cr.gift_serial)}</span><b>${money(cr.gift_amount)} ج.م</b></div>
+          ${(cr.gifts || []).length ? (cr.gifts || []).map(g => `<div class="gift-row">
+              <span><b>عميل رقم ${arNum(g.serial)}</b><small>${g.claimed ? 'الهدية اتصرفت' + (g.claimed_by ? ' — ' + esc(g.claimed_by) : '') : 'هدية مستنية في المحل'}</small></span>
+              ${g.claimed ? '<span class="tiny">خلصت</span>' : `<button class="btn sm primary" data-gift-claim="${g.serial}">أكد الصرف</button>`}
+            </div>`).join('')
+            : `<p class="tiny" style="margin:8px 0 0">مفيش هدايا لسه — أول ما العميل رقم ${arNum(cr.gift_serial)} يدخل التطبيق هتظهر هنا.</p>`}
+        </div>`
+      : '';
+    body.innerHTML = repHtml + custCard + cpCard;
     return;
   }
   const prods = await API.allProducts();
@@ -1400,6 +1447,23 @@ function closeCart(fromPop) {
   else sheetPushed = false;
 }
 
+/* سطر خصم أول طلب — فوق السلة، وبان من غير سكرول */
+function firstOrderBarHTML() {
+  const fo = firstOffNow();
+  if (fo <= 0) return '';
+  return `<div class="cp-bar on fo"><b>خصم أول طلب من التطبيق −${money(fo)} ج.م اتطبق</b></div>`;
+}
+
+/* سطور الخصم فوق الإجمالي في السلة */
+function cartDiscountLines() {
+  if (!cart.length) return '';
+  const fo = firstOffNow();
+  if (fo <= 0 && !coupon) return '';
+  return `<div class="lrow small"><span>قبل الخصم</span><b>${money(cartTotal())} ج.م</b></div>`
+    + (fo > 0 ? `<div class="lrow small" style="color:var(--bm-success)"><span>خصم أول طلب من التطبيق</span><b>−${money(fo)} ج.م</b></div>` : '')
+    + (coupon ? `<div class="lrow small" style="color:var(--bm-success)"><span>خصم ${esc(coupon.code)}</span><b>−${money(couponOff())} ج.م</b></div>` : '');
+}
+
 /* شريط الكوبون — فوق السلة على طول، مش محتاج سكرول */
 function couponBarHTML() {
   if (coupon) {
@@ -1422,6 +1486,7 @@ function paintCartSheet() {
   sc.classList.add('on'); sheet.classList.add('on');
   sheet.innerHTML = `
     <div class="sheet-head"><b>سلة الطلب</b><button class="x" data-cart-close="1">✕</button></div>
+    ${cart.length ? firstOrderBarHTML() : ''}
     ${cart.length ? couponBarHTML() : ''}
     <div class="sheet-body">
       ${cart.length ? cart.map(i => `<div class="citem">
@@ -1440,7 +1505,7 @@ function paintCartSheet() {
         ${draft.note ? `<div class="rv-row"><span>ملاحظات</span><b>${esc(draft.note)}</b></div>` : ''}
         <div class="rv-row"><span>عدد الأصناف</span><b>${cart.length}</b></div>
         <div class="rv-row"><span>طريقة الدفع</span><b>عند الاستلام — كاش</b></div>
-        ${coupon ? `<div class="lrow small" style="color:var(--bm-success)"><span>خصم ${esc(coupon.code)}</span><b>−${money(couponOff())} ج.م</b></div>` : ''}
+        ${cartDiscountLines()}
         <div class="lrow tot" style="margin-top:12px"><span>الإجمالي</span><b>${money(cartPayable())} ج.م</b></div>
         ${SET.free_delivery === 'on' ? '<div class="lrow small"><span>التوصيل</span><b>مجاني</b></div>' : ''}
         <button class="btn primary wide" id="confirmOrder" style="margin-top:12px">أكد وابعت الطلب</button>
@@ -1454,8 +1519,7 @@ function paintCartSheet() {
       </div>
       <div class="field" style="margin-top:10px"><label>العنوان بالتفصيل</label><input id="cAddr" placeholder="الشارع — رقم العمارة — الدور" value="${esc(DF.address || LAST.address || '')}"></div>
       <div class="field" style="margin-top:10px"><label>ملاحظات (اختياري)</label><input id="cNote" placeholder="مثال: من غير شطة" value="${esc(DF.note || '')}"></div>
-      ${coupon ? `<div class="lrow small"><span>قبل الخصم</span><b>${money(cartTotal())} ج.م</b></div>
-      <div class="lrow small" style="color:var(--bm-success)"><span>خصم ${esc(coupon.code)}</span><b>−${money(couponOff())} ج.م</b></div>` : ''}
+      ${cartDiscountLines()}
       <div class="lrow tot" style="margin-top:14px"><span>الإجمالي</span><b>${money(cartPayable())} ج.م</b></div>
       ${SET.free_delivery === 'on' ? '<div class="lrow small"><span>التوصيل</span><b>مجاني</b></div>' : ''}
       <button class="btn primary wide" id="placeOrder" style="margin-top:12px">راجع الطلب</button>`}
@@ -1536,6 +1600,14 @@ async function placeOrder() {
   } catch (e) {
     toast(orderError(e));
     return;
+  }
+  /* خصم أول طلب: التحقق قبل الطلب، والتطبيق بعده (دالة منفصلة، زي الكوبون) */
+  if (firstOff > 0) {
+    try {
+      const fo = await API.firstOrderApply(order.id, order.code);
+      if (fo && fo.ok) { order.total = Number(fo.total) || order.total; }
+    } catch (e) {}
+    firstOff = 0;
   }
   /* الكوبون: التحقق قبل الطلب، والخصم بعد ما الطلب يتسجل (دالة منفصلة) */
   if (coupon) {
@@ -1627,6 +1699,20 @@ document.addEventListener('click', async e => {
       if (r && r.ok) toast(on ? 'الكوبون شغال' : 'الكوبون اتقفل');
       else toast(r && r.error === 'bad-time' ? 'الوقت غلط — اكتب من/لحد صح' : 'مش اتجفظ — جرّب تاني', 'err');
     } catch (err) { toast('مفيش اتصال — جرّب تاني', 'err'); }
+    await paintSup();
+    return;
+  }
+
+  /* ===== هدية العميل رقم المئة ===== */
+  if (t.closest('[data-gift-claim]')) {
+    const btn = t.closest('[data-gift-claim]');
+    const serial = Number(btn.getAttribute('data-gift-claim')) || 0;
+    btn.disabled = true; btn.textContent = 'بيتسجل…';
+    try {
+      const r = await API.customerClaim(serial, SET.supervisor_name || (session && session.name) || '');
+      if (r && r.ok) toast('اتسجل صرف هدية العميل رقم ' + arNum(serial));
+      else toast(r && r.error === 'already' ? 'الهدية دي اتصرفت قبل كده' : 'مش اتسجل — جرّب تاني', 'err');
+    } catch (e) { toast('مفيش اتصال — جرّب تاني', 'err'); }
     await paintSup();
     return;
   }
@@ -2190,6 +2276,7 @@ async function boot() {
   else route = 'cust';
   loadCoffeeCache();
   if (route === 'cust') await refreshCoffee(false);
+  if (route === 'cust') await refreshCustomer();
   await render();
   /* لو الصفحة طلعت «مفيش اتصال»، أول ما النت يرجع بنعيد التحميل لوحدنا */
   if (window.__LOCAL) {

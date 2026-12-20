@@ -192,7 +192,8 @@ function sbOrderRow(o) {
     id: o.id, code: o.code, status: o.status, driver_id: o.driver_id || null,
     customer_name: o.customer_name || '', customer_phone: o.customer_phone || '',
     address: o.address || '', note: o.note || '', total: Number(o.total) || 0,
-    delivery_free: o.delivery_free, discount: Number(o.discount) || 0, created_at: o.created_at,
+    delivery_free: o.delivery_free, discount: Number(o.discount) || 0,
+    discount_first: Number(o.discount_first) || 0, created_at: o.created_at,
     assigned_at: o.assigned_at || null, picked_at: o.picked_at || null, delivered_at: o.delivered_at || null,
     items: (o.items || []).map(i => ({ name: i.name, qty: Number(i.qty), line_total: Number(i.line_total) }))
   };
@@ -404,6 +405,29 @@ const SB = {
   },
   async couponSet(patch) {
     return await sbRpc('supervisor_coupon_set', { p_token: sbToken(), p: patch || {} });
+  },
+
+  /* ===== خصم أول طلب + عدّاد العملاء =====
+     الخصم بيتحقق منه قبل الطلب وبيتطبق بعده بدالة منفصلة — نفس أسلوب الكوبون،
+     عشان دالة إنشاء الطلب ما تتلمسش. */
+  async customerOpen() {
+    return await sbRpc('app_customer_open', { p_device: sbDeviceId() });
+  },
+  async firstOrderCheck() {
+    return await sbRpc('first_order_check', { p_device: sbDeviceId() });
+  },
+  async firstOrderApply(orderId, orderCode) {
+    return await sbRpc('order_apply_first_order', {
+      p_device: sbDeviceId(), p_order: orderId, p_order_code: String(orderCode || '')
+    });
+  },
+  async customersGet() {
+    return await sbRpc('supervisor_customers_get', { p_token: sbToken() });
+  },
+  async customerClaim(serial, byName) {
+    return await sbRpc('supervisor_customer_claim', {
+      p_token: sbToken(), p_serial: Number(serial) || 0, p_by: String(byName || '')
+    });
   }
 };
 
@@ -641,7 +665,14 @@ const API = {
   async couponCheck() { return { ok: false, error: 'off' }; },
   async couponApply() { return { ok: false, error: 'off' }; },
   async couponGet() { return { ok: false, error: 'off' }; },
-  async couponSet() { return { ok: false, error: 'off' }; }
+  async couponSet() { return { ok: false, error: 'off' }; },
+
+  /* خصم أول طلب وعدّاد العملاء في الوضع المحلي مش متاحين */
+  async customerOpen() { return { ok: false, error: 'off' }; },
+  async firstOrderCheck() { return { ok: true, eligible: false, amount: 0, reason: 'off' }; },
+  async firstOrderApply() { return { ok: false, error: 'off' }; },
+  async customersGet() { return { ok: false, error: 'off' }; },
+  async customerClaim() { return { ok: false, error: 'off' }; }
 };
 
 /* ---------- أدوات مساعدة ---------- */
@@ -677,7 +708,8 @@ function waLink(phone, text) { return 'https://wa.me/2' + String(phone).replace(
     'supervisorByCode','supervisorHasCode','setSupervisorCode','setSupervisorRecovery',
     'checkSupervisorRecovery','createOrder','orders','order','updateOrder','track','handover','me','logout',
     'coffeeOpen','coffeeStatus','coffeeAttach','coffeeLookup','coffeeStamp',
-    'couponCheck','couponApply','couponGet','couponSet'];
+    'couponCheck','couponApply','couponGet','couponSet',
+    'customerOpen','firstOrderCheck','firstOrderApply','customersGet','customerClaim'];
   NAMES.forEach(function (k) {
     var local = API[k], remote = SB[k];
     if (typeof local !== 'function' || typeof remote !== 'function') return;

@@ -704,3 +704,19 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .olines{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 0}
 .cp-tag{background:var(--bm-success-bg);color:var(--bm-success);border-radius:var(--bm-r-pill);
   padding:3px 9px;font-size:11.5px;font-weight:700}
+
+/* ===== خصم أول طلب + رقم العميل (٢٠ ديسمبر) ===== */
+.cp-bar.fo{background:#FFF6DC;border:1px solid #E8C766}
+.cp-bar.fo b{color:#7A5B00;font-size:13px}
+.cust-no{margin:2px 16px 10px;text-align:center;font-size:12.5px;color:var(--bm-muted,#7b7367)}
+.cust-no b{color:var(--bm-ink,#2b2622);font-size:13px}
+.gift-banner{margin:4px 16px 12px;padding:12px 14px;border-radius:16px;
+  background:linear-gradient(180deg,#FFF6DC,#FFEFC2);border:1px solid #E8C766;display:flex;flex-direction:column;gap:4px}
+.gift-banner b{font-family:var(--bm-font-display);font-size:15px;color:#6B4E00}
+.gift-banner span{font-size:12.5px;color:#6B4E00;line-height:1.6}
+.cp-tag.fo-tag{background:#FFF1C9;border-color:#E8C766;color:#7A5B00}
+.gift-row{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-top:10px;padding-top:10px;border-top:1px solid rgba(0,0,0,.06)}
+.gift-row span{display:flex;flex-direction:column;gap:2px}
+.gift-row b{font-size:13.5px}
+.gift-row small{font-size:12px;color:var(--bm-muted,#7b7367)}
