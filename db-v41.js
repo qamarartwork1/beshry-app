@@ -192,7 +192,7 @@ function sbOrderRow(o) {
     id: o.id, code: o.code, status: o.status, driver_id: o.driver_id || null,
     customer_name: o.customer_name || '', customer_phone: o.customer_phone || '',
     address: o.address || '', note: o.note || '', total: Number(o.total) || 0,
-    delivery_free: o.delivery_free, created_at: o.created_at,
+    delivery_free: o.delivery_free, discount: Number(o.discount) || 0, created_at: o.created_at,
     assigned_at: o.assigned_at || null, picked_at: o.picked_at || null, delivered_at: o.delivered_at || null,
     items: (o.items || []).map(i => ({ name: i.name, qty: Number(i.qty), line_total: Number(i.line_total) }))
   };

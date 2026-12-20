@@ -1203,6 +1203,7 @@ async function paintSup() {
             <div class="oname">${esc(o.customer_name)} — <span dir="ltr">${esc(o.customer_phone)}</span></div>
             <div class="oaddr">${esc(o.address)}</div>
             <div class="oitems">${o.items.map(i => qty(i.qty) + '× ' + esc(i.name)).join(' · ')}</div>
+            ${o.discount ? `<div class="olines"><span class="cp-tag">كوبون حظ٢٥ −${money(o.discount)} ج.م</span><span class="tiny">قبل الخصم ${money(o.total + o.discount)} ج.م</span></div>` : ''}
             <div class="ofoot">
               <b class="otot">${money(o.total)} ج.م</b>
               ${o.status === 'new' ? `<div class="assignrow">${
@@ -1248,7 +1249,20 @@ async function paintSup() {
       <p class="tiny">الطيار بيتضاف من هنا بس — مفيش تسجيل ذاتي في التطبيق. اللي توقفه مش هيقدر يدخل بكوده. الكود المؤقت بيظهرلك مرة واحدة في شاشة بتقفل بزرار «حفظته» — لو ضاع، اضغط «كود جديد» جنب اسمه ويتولّد واحد تاني.</p>`;
     return;
   }
-  if (ui.supTab === 'reports') { body.innerHTML = await reportHTML(); return; }
+  if (ui.supTab === 'reports') {
+    let cpRep = null;
+    try { cpRep = await API.couponGet(); } catch (e) { cpRep = null; }
+    const repHtml = await reportHTML();
+    const cpCard = (cpRep && cpRep.ok)
+      ? `<div class="card" style="margin-top:12px"><h3 class="h3">كوبون حظ٢٥</h3>
+          <div class="lrow"><span>مرات الاستخدام</span><b>${arNum(cpRep.used_total)} (النهاردة ${arNum(cpRep.used_today)})</b></div>
+          <div class="lrow"><span>إجمالي الخصم</span><b>${money(cpRep.used_sum || 0)} ج.م</b></div>
+          <div class="lrow"><span>الحالة</span><b>${cpRep.active ? (cpRep.open_now ? 'شغال دلوقتي' : 'مفتوح بس برة الساعة') : 'مقفول'}</b></div>
+        </div>`
+      : '';
+    body.innerHTML = repHtml + cpCard;
+    return;
+  }
   const prods = await API.allProducts();
   const me = (await API.me()) || {};
   let cp = null;
@@ -1386,6 +1400,20 @@ function closeCart(fromPop) {
   else sheetPushed = false;
 }
 
+/* شريط الكوبون — فوق السلة على طول، مش محتاج سكرول */
+function couponBarHTML() {
+  if (coupon) {
+    return `<div class="cp-bar on">
+      <b>كوبون ${esc(coupon.code)} — خصم ${money(couponOff())} ج.م اتطبق</b>
+      <button class="quiet" id="cpClear">شيله</button>
+    </div>`;
+  }
+  return `<div class="cp-bar">
+    <input id="cpCode" placeholder="عندك كوبون؟ اكتبه هنا" autocomplete="off">
+    <button class="btn sm" id="cpApply">تطبيق</button>
+  </div>${couponNote ? `<p class="cp-msg">${esc(couponNote)}</p>` : ''}`;
+}
+
 function paintCartSheet() {
   const DF = loadDraftFields();
   let sc = $('#scrim'), sheet = $('#cartSheet');
@@ -1394,6 +1422,7 @@ function paintCartSheet() {
   sc.classList.add('on'); sheet.classList.add('on');
   sheet.innerHTML = `
     <div class="sheet-head"><b>سلة الطلب</b><button class="x" data-cart-close="1">✕</button></div>
+    ${cart.length ? couponBarHTML() : ''}
     <div class="sheet-body">
       ${cart.length ? cart.map(i => `<div class="citem">
         <img class="ci-i" src="${imgSrc((window.__PRODS || []).find(x => x.id === i.pid) || i)}" alt="" loading="lazy" decoding="async">
@@ -1425,12 +1454,6 @@ function paintCartSheet() {
       </div>
       <div class="field" style="margin-top:10px"><label>العنوان بالتفصيل</label><input id="cAddr" placeholder="الشارع — رقم العمارة — الدور" value="${esc(DF.address || LAST.address || '')}"></div>
       <div class="field" style="margin-top:10px"><label>ملاحظات (اختياري)</label><input id="cNote" placeholder="مثال: من غير شطة" value="${esc(DF.note || '')}"></div>
-      <div class="cp-box">
-        ${coupon
-          ? `<div class="cp-on"><b>كوبون ${esc(coupon.code)}</b><span>−${money(couponOff())} ج.م</span><button class="quiet" id="cpClear">شيله</button></div>`
-          : `<div class="cp-row"><input id="cpCode" placeholder="عندك كوبون؟ اكتبه هنا" autocomplete="off"><button class="btn sm" id="cpApply">تطبيق</button></div>`}
-        ${couponNote ? `<p class="cp-msg">${esc(couponNote)}</p>` : ''}
-      </div>
       ${coupon ? `<div class="lrow small"><span>قبل الخصم</span><b>${money(cartTotal())} ج.م</b></div>
       <div class="lrow small" style="color:var(--bm-success)"><span>خصم ${esc(coupon.code)}</span><b>−${money(couponOff())} ج.م</b></div>` : ''}
       <div class="lrow tot" style="margin-top:14px"><span>الإجمالي</span><b>${money(cartPayable())} ج.م</b></div>
