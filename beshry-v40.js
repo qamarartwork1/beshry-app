@@ -31,6 +31,8 @@ let coffeeRefreshing = false;
 let cofUI = { code: '', res: null, busy: false };   // حالة شاشة الختم في لوحة المشرف
 const COFFEE_KEY = 'beshry_coffee';
 const COFFEE_MAX = 6;
+let coupon = null;          // {code, amount} — الكوبون المطبق على السلة
+let couponNote = '';        // رسالة تحت خانة الكوبون
 // آخر بيانات كتبها العميل في الفورم، عشان الفورم يفتكرها — مش حساب ولا تسجيل دخول
 
 
@@ -281,6 +283,32 @@ function clearSession() {
 }
 function cartCount() { return cart.reduce((a, i) => a + i.qty, 0); }
 function cartTotal() { return Math.round(cart.reduce((a, i) => a + i.price * i.qty, 0) * 100) / 100; }
+
+/* ===== الكوبون ===== */
+function couponOff() {
+  if (!coupon) return 0;
+  return Math.min(cartTotal(), Math.max(0, Number(coupon.amount) || 0));
+}
+function cartPayable() { return Math.round((cartTotal() - couponOff()) * 100) / 100; }
+function hmAr(hm) {
+  const m = String(hm || '').match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return hm || '';
+  let h = Number(m[1]);
+  const mm = m[2];
+  const tail = h < 12 ? 'ص' : 'م';
+  if (h === 0) h = 12; else if (h > 12) h = h - 12;
+  return arNum(h) + (mm === '00' ? '' : ':' + arNum(mm)) + ' ' + tail;
+}
+function couponMsg(r) {
+  const e = (r && r.error) || '';
+  if (e === 'empty') return 'اكتب كود الكوبون الأول.';
+  if (e === 'not-found') return 'الكود غلط — اتأكد من الحروف والأرقام.';
+  if (e === 'off') return 'الكوبون مقفول دلوقتي.';
+  if (e === 'closed') return 'الكوبون شغال من ' + hmAr(r.from) + ' لحد ' + hmAr(r.to) + ' بس.';
+  if (e === 'used') return 'الكوبون اتستخدم من الجهاز ده قبل كده.';
+  if (e === 'order-locked') return 'الطلب اتقفل — مش ينفع يتضاف له خصم.';
+  return 'الكوبون مش اتطبق — جرّب تاني.';
+}
 
 /* سعر العرض بيظهر بس لو موجود وفعليًا أقل من السعر — غير كده مفيش بادج ولا سعر مشطوب */
 function offerOf(p) {
@@ -1223,6 +1251,8 @@ async function paintSup() {
   if (ui.supTab === 'reports') { body.innerHTML = await reportHTML(); return; }
   const prods = await API.allProducts();
   const me = (await API.me()) || {};
+  let cp = null;
+  try { cp = await API.couponGet(); } catch (e) { cp = null; }
   body.innerHTML = `
     <div class="card" style="margin-top:12px">
       <label class="switch">
@@ -1236,6 +1266,24 @@ async function paintSup() {
       </div>
       <div class="field" style="margin-top:12px"><label>الشعار اللي تحت الاسم</label><input id="shopSlogan" value="${esc(SET.slogan || '')}" placeholder="كل اللي ناقصك، على بابك"></div>
       <button class="btn primary" id="freeSave" style="margin-top:12px">حفظ</button>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <h3 class="h3">كوبون «حظ٢٥»</h3>
+      ${cp && cp.ok ? `
+      <label class="switch">
+        <input type="checkbox" id="cpOn" ${cp.active ? 'checked' : ''}>
+        <span class="sl"></span>
+        <span><b>تشغيل الكوبون</b><small>${cp.open_now ? 'مفتوح دلوقتي' : 'مقفول دلوقتي'} · اتستخدم ${arNum(cp.used_total)} مرة (النهاردة ${arNum(cp.used_today)})</small></span>
+      </label>
+      <div class="grid2" style="margin-top:12px">
+        <div class="field"><label>من الساعة</label><input type="time" id="cpFrom" value="${esc(cp.from)}"></div>
+        <div class="field"><label>لحد الساعة</label><input type="time" id="cpTo" value="${esc(cp.to)}"></div>
+        <div class="field"><label>قيمة الخصم (ج.م)</label><input type="number" step="1" inputmode="decimal" id="cpAmount" value="${esc(String(cp.amount))}"></div>
+      </div>
+      <button class="btn primary" id="cpSave" style="margin-top:12px">حفظ الكوبون</button>
+      <p class="tiny" style="margin:8px 0 0">مرة واحدة لكل جهاز، والخصم بيتسجل على الطلب بعد ما يتسجل.</p>
+      ` : '<p class="tiny" style="margin:0">مفيش كوبون متسجل.</p>'}
     </div>
 
     <div class="card" style="margin-top:12px">
@@ -1363,7 +1411,8 @@ function paintCartSheet() {
         ${draft.note ? `<div class="rv-row"><span>ملاحظات</span><b>${esc(draft.note)}</b></div>` : ''}
         <div class="rv-row"><span>عدد الأصناف</span><b>${cart.length}</b></div>
         <div class="rv-row"><span>طريقة الدفع</span><b>عند الاستلام — كاش</b></div>
-        <div class="lrow tot" style="margin-top:12px"><span>الإجمالي</span><b>${money(cartTotal())} ج.م</b></div>
+        ${coupon ? `<div class="lrow small" style="color:var(--bm-success)"><span>خصم ${esc(coupon.code)}</span><b>−${money(couponOff())} ج.م</b></div>` : ''}
+        <div class="lrow tot" style="margin-top:12px"><span>الإجمالي</span><b>${money(cartPayable())} ج.م</b></div>
         ${SET.free_delivery === 'on' ? '<div class="lrow small"><span>التوصيل</span><b>مجاني</b></div>' : ''}
         <button class="btn primary wide" id="confirmOrder" style="margin-top:12px">أكد وابعت الطلب</button>
         <button class="btn wide" id="editOrder" style="margin-top:10px">تعديل البيانات</button>
@@ -1376,7 +1425,15 @@ function paintCartSheet() {
       </div>
       <div class="field" style="margin-top:10px"><label>العنوان بالتفصيل</label><input id="cAddr" placeholder="الشارع — رقم العمارة — الدور" value="${esc(DF.address || LAST.address || '')}"></div>
       <div class="field" style="margin-top:10px"><label>ملاحظات (اختياري)</label><input id="cNote" placeholder="مثال: من غير شطة" value="${esc(DF.note || '')}"></div>
-      <div class="lrow tot" style="margin-top:14px"><span>الإجمالي</span><b>${money(cartTotal())} ج.م</b></div>
+      <div class="cp-box">
+        ${coupon
+          ? `<div class="cp-on"><b>كوبون ${esc(coupon.code)}</b><span>−${money(couponOff())} ج.م</span><button class="quiet" id="cpClear">شيله</button></div>`
+          : `<div class="cp-row"><input id="cpCode" placeholder="عندك كوبون؟ اكتبه هنا" autocomplete="off"><button class="btn sm" id="cpApply">تطبيق</button></div>`}
+        ${couponNote ? `<p class="cp-msg">${esc(couponNote)}</p>` : ''}
+      </div>
+      ${coupon ? `<div class="lrow small"><span>قبل الخصم</span><b>${money(cartTotal())} ج.م</b></div>
+      <div class="lrow small" style="color:var(--bm-success)"><span>خصم ${esc(coupon.code)}</span><b>−${money(couponOff())} ج.م</b></div>` : ''}
+      <div class="lrow tot" style="margin-top:14px"><span>الإجمالي</span><b>${money(cartPayable())} ج.م</b></div>
       ${SET.free_delivery === 'on' ? '<div class="lrow small"><span>التوصيل</span><b>مجاني</b></div>' : ''}
       <button class="btn primary wide" id="placeOrder" style="margin-top:12px">راجع الطلب</button>`}
       ` : '<button class="btn wide" data-cart-close="1">ارجع للأصناف</button>'}
@@ -1457,6 +1514,15 @@ async function placeOrder() {
     toast(orderError(e));
     return;
   }
+  /* الكوبون: التحقق قبل الطلب، والخصم بعد ما الطلب يتسجل (دالة منفصلة) */
+  if (coupon) {
+    try {
+      const ap = await API.couponApply(coupon.code, order.id, order.code);
+      if (ap && ap.ok) { order.total = Number(ap.total) || order.total; }
+      else { toast(couponMsg(ap)); }
+    } catch (e) { toast('الكوبون مش اتطبق — كلم المحل'); }
+    coupon = null; couponNote = '';
+  }
   saveLastOrder(cart.map(i => ({ pid: i.pid, qty: i.qty })));
   try { localStorage.setItem('beshry_last_cust', JSON.stringify({ name: name.trim(), phone: ph })); } catch (e) {}
   LAST = { name: name.trim(), phone: ph, address: addr.trim() };
@@ -1511,6 +1577,36 @@ window.addEventListener('storage', function (e) {
 
 document.addEventListener('click', async e => {
   const t = e.target;
+
+  /* ===== الكوبون ===== */
+  if (t.closest('#cpApply')) {
+    const inp = $('#cpCode');
+    const raw = inp ? inp.value.trim() : '';
+    if (!raw) { couponNote = 'اكتب كود الكوبون الأول.'; paintCartSheet(); return; }
+    try {
+      const r = await API.couponCheck(raw);
+      if (r && r.ok) { coupon = { code: r.code, amount: Number(r.amount) || 0 }; couponNote = ''; toast('الكوبون اتطبق — خصم ' + money(r.amount) + ' ج.م'); }
+      else { coupon = null; couponNote = couponMsg(r); }
+    } catch (err) { coupon = null; couponNote = 'مفيش اتصال — جرّب تاني.'; }
+    paintCartSheet();
+    return;
+  }
+  if (t.closest('#cpClear')) { coupon = null; couponNote = ''; paintCartSheet(); return; }
+  if (t.closest('#cpSave')) {
+    const on = $('#cpOn') ? $('#cpOn').checked : false;
+    const from = $('#cpFrom') ? $('#cpFrom').value : '';
+    const to = $('#cpTo') ? $('#cpTo').value : '';
+    const amount = $('#cpAmount') ? $('#cpAmount').value : '';
+    const btn = $('#cpSave');
+    if (btn) { btn.disabled = true; btn.textContent = 'بيتحفظ…'; }
+    try {
+      const r = await API.couponSet({ active: !!on, from: from, to: to, amount: Number(amount) });
+      if (r && r.ok) toast(on ? 'الكوبون شغال' : 'الكوبون اتقفل');
+      else toast(r && r.error === 'bad-time' ? 'الوقت غلط — اكتب من/لحد صح' : 'مش اتجفظ — جرّب تاني', 'err');
+    } catch (err) { toast('مفيش اتصال — جرّب تاني', 'err'); }
+    await paintSup();
+    return;
+  }
 
   /* ===== كرت القهوة ===== */
   if (t.closest('#cofStamp')) { await doCoffeeStamp(); return; }
