@@ -386,6 +386,24 @@ const SB = {
   },
   async coffeeStamp(code, byName) {
     return await sbRpc('supervisor_coffee_stamp', { p_token: sbToken(), p_code: String(code || ''), p_by: String(byName || '') });
+  },
+
+  /* ===== الكوبون =====
+     التحقق قبل الطلب، والتطبيق بعده — عشان دالة إنشاء الطلب ما تتلمسش. */
+  async couponCheck(code) {
+    return await sbRpc('coupon_check', { p_code: String(code || ''), p_device: sbDeviceId() });
+  },
+  async couponApply(code, orderId, orderCode) {
+    return await sbRpc('order_apply_coupon', {
+      p_code: String(code || ''), p_device: sbDeviceId(),
+      p_order: orderId, p_order_code: String(orderCode || '')
+    });
+  },
+  async couponGet() {
+    return await sbRpc('supervisor_coupon_get', { p_token: sbToken() });
+  },
+  async couponSet(patch) {
+    return await sbRpc('supervisor_coupon_set', { p_token: sbToken(), p: patch || {} });
   }
 };
 
@@ -617,7 +635,13 @@ const API = {
     c.last_stamp_at = new Date().toISOString(); c.last_day = today; c.last_by = String(byName || '');
     dbSave();
     return { ok: true, type: kind, code: c.code, stamps: c.stamps, rewards: c.rewards, last_stamp_at: c.last_stamp_at };
-  }
+  },
+
+  /* الكوبون في الوضع المحلي مش متاح — التطبيق بيقول مقفول */
+  async couponCheck() { return { ok: false, error: 'off' }; },
+  async couponApply() { return { ok: false, error: 'off' }; },
+  async couponGet() { return { ok: false, error: 'off' }; },
+  async couponSet() { return { ok: false, error: 'off' }; }
 };
 
 /* ---------- أدوات مساعدة ---------- */
@@ -652,7 +676,8 @@ function waLink(phone, text) { return 'https://wa.me/2' + String(phone).replace(
     'setDriverTempCode','addDriver','driverByCode','driver','driverCodeHashes','setDriverCode',
     'supervisorByCode','supervisorHasCode','setSupervisorCode','setSupervisorRecovery',
     'checkSupervisorRecovery','createOrder','orders','order','updateOrder','track','handover','me','logout',
-    'coffeeOpen','coffeeStatus','coffeeAttach','coffeeLookup','coffeeStamp'];
+    'coffeeOpen','coffeeStatus','coffeeAttach','coffeeLookup','coffeeStamp',
+    'couponCheck','couponApply','couponGet','couponSet'];
   NAMES.forEach(function (k) {
     var local = API[k], remote = SB[k];
     if (typeof local !== 'function' || typeof remote !== 'function') return;
