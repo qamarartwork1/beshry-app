@@ -6,6 +6,8 @@ const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 
 const APP_VERSION = '1.0';
+/* رقم الشكاوي الرسمي — بيتقرا من بيانات المحل، ولو القاعدة لسه ماجابتوش بيظهر بالافتراضي ده */
+const COMPLAINTS_PHONE_DEFAULT = '01220668043';
 let SET = {};
 let session = null;            // {role:'supervisor'|'driver', id, name} | {role:'customer', phone}
 let cart = [];                 // [{pid,name,price,unit,qty}]
@@ -139,6 +141,16 @@ function arDigits(v) {
     .replace(/[\u06F0-\u06F9]/g, c => String(c.charCodeAt(0) - 0x06F0));
 }
 function digitsOnly(v) { return arDigits(v).replace(/[^0-9]/g, ''); }
+
+/* رقم الشكاوي اللي بيتعرض للعميل: من بيانات المحل، وإلا الافتراضي */
+function complaintsPhone() { return digitsOnly(SET.complaints_phone || COMPLAINTS_PHONE_DEFAULT); }
+/* عرض الرقم بأرقام عربية زي باقي التطبيق */
+function arNum(v) { return String(v == null ? '' : v).replace(/[0-9]/g, d => String.fromCharCode(0x0660 + Number(d))); }
+function complaintsRow(label) {
+  const ph = complaintsPhone();
+  if (!ph) return '';
+  return `<div class="lrow"><span>${esc(label || 'للشكاوي')}</span><b><a href="tel:${esc(ph)}" dir="ltr" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor">${arNum(ph)}</a></b></div>`;
+}
 
 function normAr(t) {
   return String(t || '')
@@ -728,6 +740,11 @@ function screenTrack(order) {
       <p class="tiny" style="margin:8px 0 0">لو محتاج تطمن على الطلب، كلمه على الرقم ده.</p></div>` : ''}
     <div class="card" style="margin-top:12px"><div class="lrow2"><b>رقم طلبك</b><span class="code">${esc(order.code)}</span></div>
       <p class="tiny" style="margin:8px 0 0">احتفظ بالرقم ده — المحل بيعرفه بيه. مش محتاج تسجل دخول ولا تعمل حساب.</p></div>
+    <div class="card" style="margin-top:12px">
+      <div class="lrow"><span>المحل</span><b>${esc(SET.shop_name || 'بشري ماركت')}</b></div>
+      ${complaintsRow()}
+      <p class="tiny" style="margin:8px 0 0">لو فيه أي مشكلة في الطلب، كلمنا على رقم الشكاوي.</p>
+    </div>
     ${waBlocked ? '<div class="card" style="margin-top:12px;border-color:var(--bm-gold)"><b>واتساب مفتحش لوحده</b><p class="tiny" style="margin:6px 0 0">المتصفح منع الفتح التلقائي. اضغط الزرار الأسود تحت عشان تبعت الطلب للمحل.</p></div>' : ''}
     <a class="btn primary wide" style="margin-top:12px;display:block;text-align:center;text-decoration:none" href="${waLink(order, order.items || [])}" target="_blank" rel="noopener">ابعت الطلب على واتساب المحل</a>
     <button class="btn wide" style="margin-top:10px" data-go="cust">اطلب تاني</button>
@@ -822,6 +839,7 @@ function screenAbout() {
       <p class="about-slogan">${esc(SET.slogan || 'كل اللي ناقصك، على بابك')}</p>
       <div class="lrow"><span>المحل</span><b>${esc(SET.shop_name)}</b></div>
       ${SET.shop_phone ? `<div class="lrow"><span>التليفون</span><b dir="ltr">${esc(SET.shop_phone)}</b></div>` : ''}
+      ${complaintsRow()}
       <div class="lrow"><span>النسخة</span><b>${esc(APP_VERSION)}</b></div>
       ${window.__LOCAL ? '<p class="tiny">نسخة معاينة محلية — بيانات الطلبات على الجهاز ده بس.</p>' : ''}
       <p class="tiny">بتطلب من غير حساب. بتتابع طلبك بكود الطلب وآخر ٤ أرقام من تليفونك.</p>
@@ -1092,6 +1110,7 @@ async function paintSup() {
         <div class="field"><label>اسم المشرف</label><input id="setSupName" value="${esc(SET.supervisor_name || (session && session.name) || '')}" placeholder="الاسم اللي يظهر في اللوحة"></div>
       </div>
       <div class="lrow" style="margin-top:10px"><span>كود الدخول</span><b>${SET.supervisor_code_hash ? 'محدد' : 'لسه ما اتحددش'}</b></div>
+      ${complaintsRow('رقم الشكاوي')}
       <button class="btn" id="codeChange" style="margin-top:10px">تغيير كودي</button>
       <button class="btn primary" id="shopSave" style="margin-top:12px">حفظ بيانات المحل</button>
       <button class="btn" id="backupBtn" style="margin-top:10px">تصدير نسخة احتياطية</button>
