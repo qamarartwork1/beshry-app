@@ -368,7 +368,7 @@ function custBanner() {
 
 /* سطر العروض: قبل الحملة بنقول إمتى بتبدأ، وبعدها بنقول إنها خلصت */
 function promoNote() {
-  if (!cust || cust.promo_open) return '';
+  if (!cust || cust.promo_open || cust.streak_active) return '';
   const start = String(cust.campaign_start || '');
   if (!start) return '';
   const today = new Date().toISOString().slice(0, 10);
@@ -745,7 +745,8 @@ function streakSegments(d, max) {
 function streakCardHome() {
   if (!cust || !cust.no) return '';
   const max = Number(cust.streak_days) || 7;
-  const open = !!cust.promo_open;
+  /* السلسلة ممكن تكون شغالة بعد ما الحملة تقفل — لو بدأت جوه النافذة */
+  const open = !!cust.promo_open || !!cust.streak_active;
   const d = open ? (Number(cust.streak) || 0) : 0;
   const amt = Number(cust.streak_amount) || 50;
   const start = String(cust.campaign_start || '');
