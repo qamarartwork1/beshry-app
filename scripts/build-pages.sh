@@ -9,7 +9,10 @@ rm -rf "$OUT"; mkdir -p "$OUT/fonts" "$OUT/images/products"
 
 copy() { [ -e "$1" ] && cp -a "$1" "$OUT/" || true; }
 
-copy index.html
+# النسخة الحقيقية للتطبيق في app.html — مش index.html (اللي بقى صفحة تحويل
+# على لينك جيت هاب القديم). كده التحويل مستحيل يتنشر على الموقع الحقيقي بالغلط.
+copy app.html
+if [ -e "$OUT/app.html" ]; then mv "$OUT/app.html" "$OUT/index.html"; fi
 copy beshry.css
 copy beshry-config.js
 copy live-config.js
