@@ -149,6 +149,8 @@ function arDigits(v) {
     .replace(/[\u06F0-\u06F9]/g, c => String(c.charCodeAt(0) - 0x06F0));
 }
 function digitsOnly(v) { return arDigits(v).replace(/[^0-9]/g, ''); }
+function phoneValue(v) { return arDigits(v).replace(/[^0-9+]/g, ''); }
+function phoneSpan(v) { return `<span dir="ltr" style="direction:ltr;unicode-bidi:isolate">${esc(phoneValue(v))}</span>`; }
 
 /* أرقام الاتصال المحفوظة في ملف الإعداد المركزي. */
 function contactPhone(key) {
@@ -163,7 +165,7 @@ function contactRow(label, key) {
   if (!ph) return '';
   const href = key === 'whatsapp' ? waChat(ph, '') : 'tel:' + ph;
   const target = key === 'whatsapp' ? ' target="_blank" rel="noopener"' : '';
-  return `<div class="lrow"><span>${esc(label)}</span><b><a href="${esc(href)}"${target} dir="ltr" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor">${arNum(ph)}</a></b></div>`;
+  return `<div class="lrow"><span>${esc(label)}</span><b><a href="${esc(href)}"${target} dir="ltr" style="direction:ltr;unicode-bidi:isolate;color:inherit;text-decoration:none;border-bottom:1px dotted currentColor">${esc(phoneValue(ph))}</a></b></div>`;
 }
 /* وقت الختمة بصيغة عربية بتوقيت القاهرة — الكاشير بيقول للعميل إمتى اتختم */
 function arTime(iso) {
@@ -1049,6 +1051,7 @@ function waLink(order, items) {
 
 function screenTrack(order) {
   const st = STATUS[order.status] || STATUS.new;
+  const driverPhone = phoneValue(order.driver_phone || '');
   const steps = [['new', 'اتسجل'], ['assigned', 'مع الطيار'], ['onway', 'في الطريق'], ['done', 'اتسلّم']];
   return `
   <div class="wrap narrow">
@@ -1068,8 +1071,8 @@ function screenTrack(order) {
       <div class="lrow small"><span>العنوان</span><b>${esc(order.address)}</b></div>
     </div>
     ${order.driver_name ? `<div class="card drvcard"><div class="lrow2"><b>الطيار</b><span>${esc(order.driver_name)}</span></div>
-      ${order.driver_phone ? `<div class="lrow"><span>تليفونه</span><b dir="ltr">${esc(order.driver_phone)}</b></div>
-      <a class="btn wide" href="tel:${esc(order.driver_phone)}" style="margin-top:10px;display:block;text-align:center;text-decoration:none">اتصل بالطيار</a>` : ''}
+      ${driverPhone ? `<div class="lrow"><span>تليفونه</span><b>${phoneSpan(driverPhone)}</b></div>
+      <a class="btn wide" href="tel:${esc(driverPhone)}" style="margin-top:10px;display:block;text-align:center;text-decoration:none">اتصل بالطيار</a>` : ''}
       <p class="tiny" style="margin:8px 0 0">لو محتاج تطمن على الطلب، كلمه على الرقم ده.</p></div>` : ''}
     <div class="card" style="margin-top:12px"><div class="lrow2"><b>رقم طلبك</b><span class="code">${esc(order.code)}</span></div>
       <p class="tiny" style="margin:8px 0 0">احتفظ بالرقم ده — المحل بيعرفه بيه. مش محتاج تسجل دخول ولا تعمل حساب.</p></div>
@@ -1253,6 +1256,7 @@ function shopPhone() {
 }
 
 function screenOffline() {
+  const phone = phoneValue(shopPhone());
   return `
   <div class="wrap narrow">
     <div class="hdrbar">
@@ -1272,8 +1276,8 @@ function screenOffline() {
       <h1 class="q">مفيش اتصال</h1>
       <p class="sub">التطبيق مش قادر يوصل لبيانات المحل دلوقتي. اتأكد من النت وجرّب تاني.</p>
       <button class="btn primary wide" id="retryBtn" style="margin-top:14px">حاول تاني</button>
-      ${shopPhone()
-        ? `<a class="btn wide" href="tel:${esc(shopPhone())}" style="margin-top:10px">كلم المحل — ${esc(shopPhone())}</a>`
+      ${phone
+        ? `<a class="btn wide" href="tel:${esc(phone)}" style="margin-top:10px">كلم المحل — ${phoneSpan(phone)}</a>`
         : '<p class="tiny" style="margin-top:10px">رقم المحل هيتسجل أول ما تفتح التطبيق والنت شغال.</p>'}
       <p class="tiny">سلة الطلبات اللي على جهازك محفوظة زي ما هي، وهترجع لوحدها لما النت يرجع.</p>
     </div>
@@ -1353,7 +1357,7 @@ async function paintSup() {
           const drv = drivers.find(d => d.id === o.driver_id);
           return `<div class="card order">
             <div class="ohead"><b>${esc(o.code)}</b><span class="pill ${st.cls}">${st.label}</span><span class="ago">${timeAgo(o.created_at)}</span></div>
-            <div class="oname">${esc(o.customer_name)} — <span dir="ltr">${esc(o.customer_phone)}</span></div>
+            <div class="oname">${esc(o.customer_name)} — ${phoneSpan(o.customer_phone)}</div>
             <div class="oaddr">${esc(o.address)}</div>
             <div class="oitems">${o.items.map(i => qty(i.qty) + '× ' + esc(i.name)).join(' · ')}</div>
             ${(o.discount_first || o.discount) ? `<div class="olines">${o.discount_first ? `<span class="cp-tag fo-tag">خصم أول طلب −${money(o.discount_first)} ج.م</span>` : ''}${o.discount ? `<span class="cp-tag">كوبون حظ٢٥ −${money(o.discount)} ج.م</span>` : ''}<span class="tiny">قبل الخصم ${money(o.total + (o.discount || 0) + (o.discount_first || 0))} ج.م</span></div>` : ''}
@@ -1364,7 +1368,7 @@ async function paintSup() {
                     ? drivers.map(d => `<button class="btn sm primary" data-assign2="${o.id}" data-drv-id="${d.id}">أسند لـ ${esc(d.name)}</button>`).join('')
                     : '<span class="tiny">مفيش طيار شغال — ضيف طيار من تبويب الطيارين</span>'
                 }</div>` : (drv ? `<span class="drvtag">🛵 ${esc(drv.name)}</span>` : '')}
-              <a class="btn sm ghost" href="tel:${esc(o.customer_phone)}">اتصال</a>
+              <a class="btn sm ghost" href="tel:${esc(phoneValue(o.customer_phone))}">اتصال</a>
             </div>
           </div>`;
         }).join('') : emptyState('receipt', 'مفيش طلبات في القسم ده', 'الطلبات الجديدة بتظهر هنا أول ما توصل')}
@@ -1383,16 +1387,16 @@ async function paintSup() {
       <div class="card" style="margin-top:12px">
         <div class="grid2">
           <div class="field"><label>اسم الطيار</label><input id="dName" placeholder="اسم الطيار"></div>
-          <div class="field"><label>تليفونه</label><input id="dPhone" inputmode="tel" placeholder="01xxxxxxxxx"></div>
+          <div class="field"><label>تليفونه</label><input id="dPhone" inputmode="tel" dir="ltr" style="direction:ltr;unicode-bidi:isolate" placeholder="01xxxxxxxxx"></div>
           <div class="field"><label>كود مؤقت (4 أرقام)</label><input id="dCode" inputmode="numeric" maxlength="4" placeholder="اختار 4 أرقام"></div>
           <button class="btn primary" id="dAdd">أضف طيار</button>
         </div>
       </div>
       <div class="list" style="margin-top:12px">
         ${allDrv.map(d => `<div class="card drvrow">
-          <div class="drvwho"><b>${esc(d.name)}</b>${d.phone ? `<span dir="ltr">${esc(d.phone)}</span>` : `<span>مفيش رقم لسه</span>`}</div>
+          <div class="drvwho"><b>${esc(d.name)}</b>${d.phone ? phoneSpan(d.phone) : `<span>مفيش رقم لسه</span>`}</div>
           <div class="drvacts">
-            ${d.phone ? '' : `<input class="pinput" inputmode="tel" placeholder="رقم الطيار" data-drv-phone-input="${d.id}"><button class="btn sm" data-drv-phone="${d.id}">احفظ الرقم</button>`}
+            ${d.phone ? '' : `<input class="pinput" inputmode="tel" dir="ltr" style="direction:ltr;unicode-bidi:isolate" placeholder="رقم الطيار" data-drv-phone-input="${d.id}"><button class="btn sm" data-drv-phone="${d.id}">احفظ الرقم</button>`}
             ${d.code_hash ? '<span class="code">الكود متعيّن</span>' : ''}
             <button class="btn sm" data-drv-code="${d.id}">${d.code_hash ? 'كود جديد' : 'كود مؤقت'}</button>
             <button class="btn sm ${d.active ? '' : 'primary'}" data-drv-toggle="${d.id}">${d.active ? 'وقفه' : 'شغّله'}</button>
@@ -1494,7 +1498,7 @@ async function paintSup() {
     <div class="card" style="margin-top:12px">
       <h3 class="h3">حساب المشرف</h3>
       <div class="lrow"><span>الاسم</span><b>${esc(SET.supervisor_name || (session && session.name) || 'المشرف')}</b></div>
-      <div class="lrow"><span>التليفون</span><b>${esc(SET.supervisor_phone || SET.shop_phone || '')}</b></div>
+      <div class="lrow"><span>التليفون</span><b>${phoneSpan(SET.supervisor_phone || SET.shop_phone || '')}</b></div>
       <p class="tiny" style="margin:8px 0 0">حساب واحد ثابت — الدخول بكود 4 أرقام، وهو الوحيد اللي يقدر يغيّره.</p>
     </div>
 
@@ -1502,7 +1506,7 @@ async function paintSup() {
       <h3 class="h3">بيانات المحل</h3>
       <div class="grid2" style="margin-top:12px">
         <div class="field"><label>اسم المحل</label><input id="setShop" value="${esc(SET.shop_name || '')}"></div>
-        <div class="field"><label>تليفون المحل</label><input id="setPhone" inputmode="tel" value="${esc(SET.shop_phone || '')}"></div>
+        <div class="field"><label>تليفون المحل</label><input id="setPhone" inputmode="tel" dir="ltr" style="direction:ltr;unicode-bidi:isolate" value="${esc(phoneValue(SET.shop_phone || ''))}"></div>
         <div class="field"><label>إيميل الإدارة</label><input id="setEmail" type="email" inputmode="email" dir="ltr" value="${esc(me.email || SET.shop_email || '')}" placeholder="name@example.com"></div>
         <div class="field"><label>اسم المشرف</label><input id="setSupName" value="${esc(SET.supervisor_name || (session && session.name) || '')}" placeholder="الاسم اللي يظهر في اللوحة"></div>
       </div>
@@ -1563,7 +1567,7 @@ async function paintDrv() {
         <div class="ofoot">
           <b class="otot">${money(o.total)} ج.م</b>
           <a class="btn sm ghost" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.address)}" target="_blank" rel="noopener">الخريطة</a>
-          <a class="btn sm ghost" href="tel:${esc(o.customer_phone)}">اتصل</a>
+          <a class="btn sm ghost" href="tel:${esc(phoneValue(o.customer_phone))}">اتصل</a>
           <a class="btn sm ghost" href="${waChat(o.customer_phone, 'أهلاً، أنا طيار ' + (SET.shop_name || '') + ' ومعايا طلبك ' + o.code)}" target="_blank" rel="noopener">واتساب</a>
           ${o.status === 'assigned' ? `<button class="btn sm primary" data-drv="onway" data-id="${o.id}">استلمت من المحل</button>`
             : `<button class="btn sm primary" data-drv="done" data-id="${o.id}">سلّمت</button>`}
@@ -1651,7 +1655,7 @@ function paintCartSheet() {
       <div class="review">
         <h3 class="h3">راجع طلبك</h3>
         <div class="rv-row"><span>الاسم</span><b>${esc(draft.name)}</b></div>
-        <div class="rv-row"><span>التليفون</span><b dir="ltr">${esc(draft.phone)}</b></div>
+        <div class="rv-row"><span>التليفون</span><b>${phoneSpan(draft.phone)}</b></div>
         <div class="rv-row"><span>العنوان</span><b>${esc(draft.address)}</b></div>
         ${draft.note ? `<div class="rv-row"><span>ملاحظات</span><b>${esc(draft.note)}</b></div>` : ''}
         <div class="rv-row"><span>عدد الأصناف</span><b>${cart.length}</b></div>
@@ -1666,7 +1670,7 @@ function paintCartSheet() {
       ` : `
       <div class="grid2" style="margin-top:14px">
         <div class="field"><label>اسمك</label><input id="cName" placeholder="الاسم" value="${esc(DF.name || LAST.name || '')}"></div>
-        <div class="field"><label>تليفونك</label><input id="cPhone" inputmode="tel" placeholder="01xxxxxxxxx" value="${esc(DF.phone || LAST.phone || '')}"></div>
+        <div class="field"><label>تليفونك</label><input id="cPhone" inputmode="tel" dir="ltr" style="direction:ltr;unicode-bidi:isolate" placeholder="01xxxxxxxxx" value="${esc(phoneValue(DF.phone || LAST.phone || ''))}"></div>
       </div>
       <div class="field" style="margin-top:10px"><label>العنوان بالتفصيل</label><input id="cAddr" placeholder="الشارع — رقم العمارة — الدور" value="${esc(DF.address || LAST.address || '')}"></div>
       <div class="field" style="margin-top:10px"><label>ملاحظات (اختياري)</label><input id="cNote" placeholder="مثال: من غير شطة" value="${esc(DF.note || '')}"></div>
