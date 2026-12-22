@@ -6,8 +6,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 
 const APP_VERSION = '1.0';
-/* رقم الشكاوي الرسمي — بيتقرا من بيانات المحل، ولو القاعدة لسه ماجابتوش بيظهر بالافتراضي ده */
-const COMPLAINTS_PHONE_DEFAULT = '01220668043';
+/* أرقام التواصل للعميل مصدرها ملف الإعداد المركزي beshry-config.js. */
 let SET = {};
 let session = null;            // {role:'supervisor'|'driver', id, name} | {role:'customer', phone}
 let cart = [];                 // [{pid,name,price,unit,qty}]
@@ -151,10 +150,21 @@ function arDigits(v) {
 }
 function digitsOnly(v) { return arDigits(v).replace(/[^0-9]/g, ''); }
 
-/* رقم الشكاوي اللي بيتعرض للعميل: من بيانات المحل، وإلا الافتراضي */
-function complaintsPhone() { return digitsOnly(SET.complaints_phone || COMPLAINTS_PHONE_DEFAULT); }
+/* أرقام الاتصال المحفوظة في ملف الإعداد المركزي. */
+function contactPhone(key) {
+  const numbers = window.BESHRY_CONFIG && window.BESHRY_CONFIG.contactNumbers;
+  return digitsOnly(numbers && numbers[key] || '');
+}
+function complaintsPhone() { return contactPhone('complaints'); }
 /* عرض الرقم بأرقام عربية زي باقي التطبيق */
 function arNum(v) { return String(v == null ? '' : v).replace(/[0-9]/g, d => String.fromCharCode(0x0660 + Number(d))); }
+function contactRow(label, key) {
+  const ph = contactPhone(key);
+  if (!ph) return '';
+  const href = key === 'whatsapp' ? waChat(ph, '') : 'tel:' + ph;
+  const target = key === 'whatsapp' ? ' target="_blank" rel="noopener"' : '';
+  return `<div class="lrow"><span>${esc(label)}</span><b><a href="${esc(href)}"${target} dir="ltr" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor">${arNum(ph)}</a></b></div>`;
+}
 /* وقت الختمة بصيغة عربية بتوقيت القاهرة — الكاشير بيقول للعميل إمتى اتختم */
 function arTime(iso) {
   if (!iso) return '';
@@ -170,9 +180,11 @@ function arDay(iso) {
 }
 
 function complaintsRow(label) {
-  const ph = complaintsPhone();
-  if (!ph) return '';
-  return `<div class="lrow"><span>${esc(label || 'للشكاوي')}</span><b><a href="tel:${esc(ph)}" dir="ltr" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor">${arNum(ph)}</a></b></div>`;
+  const primary = contactRow(label || 'للشكاوي', 'complaints');
+  const mainNumber = complaintsPhone();
+  const legacy = contactPhone('legacyComplaints');
+  const extra = legacy && legacy !== mainNumber ? contactRow('شكاوي — رقم إضافي', 'legacyComplaints') : '';
+  return primary + extra;
 }
 
 function normAr(t) {
@@ -622,7 +634,7 @@ function codeProblem(code, hashes) {
   const seq = ['0123','1234','2345','3456','4567','5678','6789','9876','8765','7654','6543','5432','4321','3210'];
   if (seq.indexOf(code) > -1) return 'ضعيف: أرقام متسلسلة';
   if (/^(19|20)\d\d$/.test(code)) return 'ضعيف: شكله سنة';
-  const phone = digitsOnly((SET && SET.shop_phone) || '');
+  const phone = contactPhone('callDelivery');
   if (phone && phone.indexOf(code) > -1) return 'الكود ده جزء من رقم المحل';
   if ((hashes || []).indexOf(hashCode4(code)) > -1) return 'الكود ده مستخدم بالفعل';
   return '';
@@ -1032,7 +1044,7 @@ function waChat(phone, text) {
   return 'https://wa.me/' + waNumber(phone) + '?text=' + encodeURIComponent(String(text || ''));
 }
 function waLink(order, items) {
-  return 'https://wa.me/' + waNumber(SET.shop_phone) + '?text=' + encodeURIComponent(waText(order, items));
+  return 'https://wa.me/' + waNumber(contactPhone('whatsapp')) + '?text=' + encodeURIComponent(waText(order, items));
 }
 
 function screenTrack(order) {
@@ -1159,7 +1171,8 @@ function screenAbout() {
       <img class="about-logo" src="logo-full.webp" alt="بازار — بشري">
       <p class="about-slogan">${esc(SET.slogan || 'كل اللي ناقصك، على بابك')}</p>
       <div class="lrow"><span>المحل</span><b>${esc(SET.shop_name)}</b></div>
-      ${SET.shop_phone ? `<div class="lrow"><span>التليفون</span><b dir="ltr">${esc(SET.shop_phone)}</b></div>` : ''}
+      ${contactRow('اتصال وتوصيل', 'callDelivery')}
+      ${contactRow('واتساب', 'whatsapp')}
       ${complaintsRow()}
       <div class="lrow"><span>النسخة</span><b>${esc(APP_VERSION)}</b></div>
       ${window.__LOCAL ? '<p class="tiny">نسخة معاينة محلية — بيانات الطلبات على الجهاز ده بس.</p>' : ''}
@@ -1234,11 +1247,9 @@ function loadBootCache() {
   return null;
 }
 
-/* رقم المحل: من القاعدة لو متاحة، وإلا آخر رقم محفوظ على الجهاز */
+/* رقم الاتصال والتوصيل يأتي من الإعداد المركزي، وليس من قيمة قديمة في قاعدة البيانات. */
 function shopPhone() {
-  if (SET && SET.shop_phone) return SET.shop_phone;
-  try { const c = JSON.parse(localStorage.getItem('beshry_shop_cache') || '{}'); return (c && c.phone) || ''; }
-  catch (e) { return ''; }
+  return contactPhone('callDelivery');
 }
 
 function screenOffline() {
