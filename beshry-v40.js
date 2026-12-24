@@ -6,8 +6,10 @@ const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 
 const APP_VERSION = '1.0';
-/* رقم الشكاوي الرسمي — بيتقرا من بيانات المحل، ولو القاعدة لسه ماجابتوش بيظهر بالافتراضي ده */
-const COMPLAINTS_PHONE_DEFAULT = '01220668043';
+/* الأرقام الرسمية التلاتة — بتتقرا من بيانات المحل، ولو القاعدة لسه ماجابتهاش بتظهر بالافتراضي ده */
+const SHOP_PHONE_DEFAULT = '01204091437';       /* اتصال وتوصيل */
+const WHATSAPP_PHONE_DEFAULT = '01508079103';   /* واتساب */
+const COMPLAINTS_PHONE_DEFAULT = '01501512001'; /* شكاوى */
 let SET = {};
 let session = null;            // {role:'supervisor'|'driver', id, name} | {role:'customer', phone}
 let cart = [];                 // [{pid,name,price,unit,qty}]
@@ -151,8 +153,9 @@ function arDigits(v) {
 }
 function digitsOnly(v) { return arDigits(v).replace(/[^0-9]/g, ''); }
 
-/* رقم الشكاوي اللي بيتعرض للعميل: من بيانات المحل، وإلا الافتراضي */
+/* الأرقام اللي بتتعرض للعميل: من بيانات المحل، وإلا الافتراضي */
 function complaintsPhone() { return digitsOnly(SET.complaints_phone || COMPLAINTS_PHONE_DEFAULT); }
+function whatsappPhone() { return digitsOnly(SET.whatsapp_phone || WHATSAPP_PHONE_DEFAULT); }
 /* عرض الرقم بأرقام عربية زي باقي التطبيق */
 function arNum(v) { return String(v == null ? '' : v).replace(/[0-9]/g, d => String.fromCharCode(0x0660 + Number(d))); }
 /* وقت الختمة بصيغة عربية بتوقيت القاهرة — الكاشير بيقول للعميل إمتى اتختم */
@@ -1032,7 +1035,7 @@ function waChat(phone, text) {
   return 'https://wa.me/' + waNumber(phone) + '?text=' + encodeURIComponent(String(text || ''));
 }
 function waLink(order, items) {
-  return 'https://wa.me/' + waNumber(SET.shop_phone) + '?text=' + encodeURIComponent(waText(order, items));
+  return 'https://wa.me/' + waNumber(whatsappPhone()) + '?text=' + encodeURIComponent(waText(order, items));
 }
 
 function screenTrack(order) {
@@ -1159,8 +1162,9 @@ function screenAbout() {
       <img class="about-logo" src="logo-full.webp" alt="بازار — بشري">
       <p class="about-slogan">${esc(SET.slogan || 'كل اللي ناقصك، على بابك')}</p>
       <div class="lrow"><span>المحل</span><b>${esc(SET.shop_name)}</b></div>
-      ${SET.shop_phone ? `<div class="lrow"><span>التليفون</span><b dir="ltr">${esc(SET.shop_phone)}</b></div>` : ''}
-      ${complaintsRow()}
+      <div class="lrow"><span>اتصال وتوصيل</span><b><a href="tel:${esc(shopPhone())}" dir="ltr" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor">${arNum(shopPhone())}</a></b></div>
+      <div class="lrow"><span>واتساب</span><b><a href="${waChat(whatsappPhone(), 'أهلاً ' + (SET.shop_name || 'بشري ماركت'))}" target="_blank" rel="noopener" dir="ltr" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor">${arNum(whatsappPhone())}</a></b></div>
+      ${complaintsRow('شكاوى')}
       <div class="lrow"><span>النسخة</span><b>${esc(APP_VERSION)}</b></div>
       ${window.__LOCAL ? '<p class="tiny">نسخة معاينة محلية — بيانات الطلبات على الجهاز ده بس.</p>' : ''}
       <p class="tiny">بتطلب من غير حساب. بتتابع طلبك بكود الطلب وآخر ٤ أرقام من تليفونك.</p>
@@ -1237,8 +1241,8 @@ function loadBootCache() {
 /* رقم المحل: من القاعدة لو متاحة، وإلا آخر رقم محفوظ على الجهاز */
 function shopPhone() {
   if (SET && SET.shop_phone) return SET.shop_phone;
-  try { const c = JSON.parse(localStorage.getItem('beshry_shop_cache') || '{}'); return (c && c.phone) || ''; }
-  catch (e) { return ''; }
+  try { const c = JSON.parse(localStorage.getItem('beshry_shop_cache') || '{}'); return (c && c.phone) || SHOP_PHONE_DEFAULT; }
+  catch (e) { return SHOP_PHONE_DEFAULT; }
 }
 
 function screenOffline() {
@@ -1491,7 +1495,7 @@ async function paintSup() {
       <h3 class="h3">بيانات المحل</h3>
       <div class="grid2" style="margin-top:12px">
         <div class="field"><label>اسم المحل</label><input id="setShop" value="${esc(SET.shop_name || '')}"></div>
-        <div class="field"><label>تليفون المحل</label><input id="setPhone" inputmode="tel" value="${esc(SET.shop_phone || '')}"></div>
+        <div class="field"><label>تليفون المحل (اتصال وتوصيل)</label><input id="setPhone" inputmode="tel" value="${esc(SET.shop_phone || '')}"></div>
         <div class="field"><label>إيميل الإدارة</label><input id="setEmail" type="email" inputmode="email" dir="ltr" value="${esc(me.email || SET.shop_email || '')}" placeholder="name@example.com"></div>
         <div class="field"><label>اسم المشرف</label><input id="setSupName" value="${esc(SET.supervisor_name || (session && session.name) || '')}" placeholder="الاسم اللي يظهر في اللوحة"></div>
       </div>
