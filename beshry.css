@@ -232,6 +232,8 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
 .lrow:last-child{border-bottom:0}
 .lrow.tot{font-size:17px;font-weight:700;border-top:1px solid var(--bm-line);border-bottom:0;padding-top:14px;font-family:var(--bm-font-display)}
 .lrow.small{font-size:13px;color:var(--bm-muted);border-bottom:0;padding:4px 0}
+/* أرقام التليفون: لاتينية، اتجاه LTR، وخط فيه أرقام لاتينية كاملة */
+.phnum{direction:ltr;unicode-bidi:isolate;display:inline-block;text-align:left;font-family:'Readex Pro','Readex Fallback',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-variant-numeric:lining-nums tabular-nums;letter-spacing:.4px;font-size:15px;font-weight:600}
 .lrow2{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .lrow2 div{display:flex;flex-direction:column;line-height:1.4}
 .lrow2 span{color:var(--bm-muted);font-size:13px}

@@ -175,7 +175,7 @@ function arDay(iso) {
 function complaintsRow(label) {
   const ph = complaintsPhone();
   if (!ph) return '';
-  return `<div class="lrow"><span>${esc(label || 'للشكاوي')}</span><b><a href="tel:${esc(ph)}" dir="ltr" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor">${arNum(ph)}</a></b></div>`;
+  return `<div class="lrow"><span>${esc(label || 'للشكاوي')}</span><b><a href="tel:${esc(ph)}" dir="ltr" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor"><span class="phnum">${esc(ph)}</span></a></b></div>`;
 }
 
 function normAr(t) {
@@ -1162,8 +1162,8 @@ function screenAbout() {
       <img class="about-logo" src="logo-full.webp" alt="بازار — بشري">
       <p class="about-slogan">${esc(SET.slogan || 'كل اللي ناقصك، على بابك')}</p>
       <div class="lrow"><span>المحل</span><b>${esc(SET.shop_name)}</b></div>
-      <div class="lrow"><span>اتصال وتوصيل</span><b><a href="tel:${esc(shopPhone())}" dir="ltr" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor">${arNum(shopPhone())}</a></b></div>
-      <div class="lrow"><span>واتساب</span><b><a href="${waChat(whatsappPhone(), 'أهلاً ' + (SET.shop_name || 'بشري ماركت'))}" target="_blank" rel="noopener" dir="ltr" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor">${arNum(whatsappPhone())}</a></b></div>
+      <div class="lrow"><span>اتصال وتوصيل</span><b><a href="tel:${esc(shopPhone())}" dir="ltr" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor"><span class="phnum">${esc(shopPhone())}</span></a></b></div>
+      <div class="lrow"><span>واتساب</span><b><a href="${waChat(whatsappPhone(), 'أهلاً ' + (SET.shop_name || 'بشري ماركت'))}" target="_blank" rel="noopener" dir="ltr" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor"><span class="phnum">${esc(whatsappPhone())}</span></a></b></div>
       ${complaintsRow('شكاوى')}
       <div class="lrow"><span>النسخة</span><b>${esc(APP_VERSION)}</b></div>
       ${window.__LOCAL ? '<p class="tiny">نسخة معاينة محلية — بيانات الطلبات على الجهاز ده بس.</p>' : ''}
