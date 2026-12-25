@@ -2,7 +2,7 @@
    - التنقل وملفات الكود (beshry.js, beshry.css, db.js) = من الشبكة الأول، والكاش احتياطي.
    - الباقي (أيقونات، منافيست، خطوط) = من الكاش الأول.
    كل نشر بيغيّر رقم النسخة، فالقديم بيتمسح بالكامل. */
-const CACHE = 'beshry-app-v66';
+const CACHE = 'beshry-app-v67';
 
 /* الملفات اللي بتتخزن مع التثبيت. لازم كلها موجودة فعلًا في الريبو،
    وإلا add() هيفشل ويسيب كاش ناقص. */
@@ -25,7 +25,9 @@ const SHELL = [
 ];
 
 /* الكود بيتغير مع كل نشر، فمينفعش يتقدم من الكاش. */
-const NETWORK_FIRST = ['beshry-v40.js', 'beshry-v39.js', 'beshry.js', 'beshry.css', 'db-v41.js', 'db-v39.js', 'db.js'];
+/* beshry-config.js فوق القايمة: فيه مفاتيح التشغيل (flags)، ولازم أي تغيير
+   فيها يوصل للجهاز على طول من غير ما نغيّر رقم النسخة. */
+const NETWORK_FIRST = ['beshry-config.js', 'beshry-v40.js', 'beshry-v39.js', 'beshry.js', 'beshry.css', 'db-v41.js', 'db-v39.js', 'db.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
@@ -88,3 +90,4 @@ self.addEventListener('fetch', e => {
 // cache bump v64
 
 // cache bump v66
+// cache bump v67

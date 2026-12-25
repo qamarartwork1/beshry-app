@@ -8,3 +8,17 @@ window.BESHRY_CONFIG = {
   supabaseUrl: 'https://wysdifyfpivyruizsvbb.supabase.co',
   supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind5c2RpZnlmcGl2eXJ1aXpzdmJiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NDE5NzcsImV4cCI6MjExMzExNzk3N30.tgQ_ETJA746sBT3OyMDfKzKzVhJaWaTl6TqQO_o73YY'
 };
+
+/* ==========================================================
+   مفاتيح تشغيل (flags) — كل واحد مقفول افتراضيًا
+   ========================================================== */
+window.BESHRY_FLAGS = {
+  /* «السعر عند الطلب»: الصنف اللي من غير سعر (price = 0) كان بيتخفي عن العميل خالص.
+     false = زي ما هو بالحرف: الصنف مخفي ومش بيوصله للعميل.
+     true  = الصنف يظهر في المتجر بـ«السعر عند الطلب» وزرار «اسأل» على واتساب
+             المحل، ومن غير إضافة للسلة (مفيش سعر يتدفع).
+     التفعيل سطر واحد: بدّل false دي لـ true.
+     ملاحظة: لازم migrations/2026-12-25-price-on-request.sql يكون اتشغّل على
+     القاعدة، وإلا الأصناف دي هتفضل مخفية زي ما هي (من غير أي خطأ في التطبيق). */
+  priceOnRequest: false
+};

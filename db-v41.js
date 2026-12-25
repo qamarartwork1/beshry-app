@@ -200,6 +200,16 @@ function sbOrderRow(o) {
   };
 }
 
+/* ==========================================================
+   مفاتيح التشغيل — من window.BESHRY_FLAGS في beshry-config.js
+   ========================================================== */
+function flagOn(name) {
+  const f = (typeof window !== 'undefined' && window.BESHRY_FLAGS) || {};
+  return f[name] === true;
+}
+/* فلاج «السعر عند الطلب» — مقفول افتراضيًا */
+function porOn() { return flagOn('priceOnRequest'); }
+
 const SB = {
   async exportJSON() { const out = { orders: await SB.orders({}), drivers: await SB.allDrivers(), products: await SB.allProducts() };
     return JSON.stringify(out, null, 1);
@@ -236,9 +246,12 @@ const SB = {
   async products() {
     /* offer_price اتضاف في تحديث 2026-12-18. لو القاعدة لسه ماعندهاش العمود،
        بنقرا من غيرها بدل ما التطبيق كله يرجع محلي. */
+    /* فلاج «السعر عند الطلب»: وهو مفتوح الفلتر بيجيب كمان الأصناف اللي سعرها 0
+       (وهي اللي active = false). وهو مقفول، الاستعلام زي ما هو بالحرف. */
+    const filt = porOn() ? 'or=(active.eq.true,price.eq.0)' : 'active=eq.true';
     let rows;
-    try { rows = await sbSelect('products?select=id,name,price,offer_price,unit,cat,active,sort,img&active=eq.true&order=sort.asc'); }
-    catch (e) { rows = await sbSelect('products?select=id,name,price,unit,cat,active,sort,img&active=eq.true&order=sort.asc'); }
+    try { rows = await sbSelect('products?select=id,name,price,offer_price,unit,cat,active,sort,img&' + filt + '&order=sort.asc'); }
+    catch (e) { rows = await sbSelect('products?select=id,name,price,unit,cat,active,sort,img&' + filt + '&order=sort.asc'); }
     return rows.map(r => ({ id: r.id, name: r.name, price: Number(r.price) || 0, offer_price: r.offer_price == null ? null : Number(r.offer_price), unit: r.unit || '', cat: r.cat || '', active: true, sort: r.sort || 0, img: r.img || '' }));
   },
   async allProducts() { const t = sbToken();
@@ -463,7 +476,9 @@ const API = {
   async saveSettings(patch) { const d = dbLoad(); Object.assign(d.settings, patch); dbSave(); return d.settings; },
 
   async products() {
-    return dbLoad().products.filter(p => p.active).sort((a, b) => a.sort - b.sort);
+    /* نفس منطق القاعدة: الفلاج المفتوح بيسيب الأصناف اللي من غير سعر تظهر */
+    return dbLoad().products.filter(p => p.active || (porOn() && !(Number(p.price) > 0)))
+      .sort((a, b) => a.sort - b.sort);
   },
   async allProducts() { return dbLoad().products.slice().sort((a, b) => a.sort - b.sort); },
   async updateProduct(id, patch) {

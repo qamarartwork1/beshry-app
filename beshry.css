@@ -762,3 +762,14 @@ h1.q{font-family:var(--bm-font-display);font-weight:800;font-size:28px;line-heig
   .tab{gap:0;padding:0 2px;font-size:13px}
   .tabs{gap:4px}
 }
+
+/* ---------- «السعر عند الطلب» (فلاج BESHRY_FLAGS.priceOnRequest) ---------- */
+.price.por{font-size:13.5px;line-height:19px;letter-spacing:0;font-weight:700;
+  color:var(--bm-gold-text);max-width:104px;display:inline-block}
+.ask{flex:0 0 auto;height:38px;padding:0 13px;border-radius:var(--bm-r-pill);border:1px solid var(--bm-gold);
+  background:var(--bm-gold-soft);color:var(--bm-gold-text);font-family:var(--bm-font-display);
+  font-weight:700;font-size:13.5px;display:inline-flex;align-items:center;justify-content:center;
+  white-space:nowrap;text-decoration:none;transition:transform .12s var(--bm-ease)}
+.ask:active{transform:scale(.94)}
+.pd-price .price.por{font-size:16px;line-height:22px;max-width:none}
+@media (max-width:360px){ .ask{padding:0 10px;font-size:12.5px} .price.por{font-size:12.5px;max-width:88px} }
