@@ -397,7 +397,16 @@ function offerOf(p) {
   const of = (p && p.offer_price != null && p.offer_price !== '') ? Number(p.offer_price) : null;
   return (of != null && isFinite(of) && of > 0 && of < pr) ? of : null;
 }
+/* «السعر عند الطلب»: صنف من غير سعر (price = 0). بيظهر للعميل بس لو فلاج
+   BESHRY_FLAGS.priceOnRequest مفتوح؛ غير كده الصنف مخفي زي ما هو. */
+function isPor(p) { return porOn() && !(Number(p && p.price) > 0); }
+function askPriceLink(p) {
+  const nm = String((p && p.name) || '');
+  const un = String((p && p.unit) || '');
+  return waChat(whatsappPhone(), 'السلام عليكم، عايز أعرف سعر: ' + nm + (un ? ' (' + un + ')' : ''));
+}
 function priceHtml(p, compact) {
+  if (isPor(p)) return '<span class="price por">السعر عند الطلب</span>';
   const of = offerOf(p);
   if (of == null) return `<span class="price">${money(p.price)} <small>ج.م</small></span>`;
   /* على الكارت المساحة ضيقة: السعر الجديد فوق، والسعر القديم والبادج تحته */
@@ -989,7 +998,8 @@ function screenCust() {
           <div class="prow">
             ${priceHtml(p, true)}
             ${n ? `<div class="step"><button data-dec="${p.id}">−</button><span>${qty(n.qty)}</span><button data-inc="${p.id}">+</button></div>`
-                : `<button class="add" data-inc="${p.id}" aria-label="أضف ${esc(p.name)}">+</button>`}
+                : (isPor(p) ? `<a class="ask" href="${esc(askPriceLink(p))}" target="_blank" rel="noopener" aria-label="اسأل عن سعر ${esc(p.name)}">اسأل</a>`
+                            : `<button class="add" data-inc="${p.id}" aria-label="أضف ${esc(p.name)}">+</button>`)}
           </div>
         </article>`;
       }).join('') : (ui.cat === 'سجاير' && !term
@@ -1120,12 +1130,16 @@ function screenProd() {
         <div class="pd-unit">${esc(p.unit)}</div>
         <div class="pd-price">${priceHtml(p)}</div>
         ${of != null ? `<div class="pd-save">بتوفر ${money(Math.round((Number(p.price) - of) * 100) / 100)} ج.م</div>` : ''}
+        ${isPor(p) ? `
+        <a class="btn primary wide" href="${esc(askPriceLink(p))}" target="_blank" rel="noopener" style="margin-top:16px;display:block;text-align:center">اسأل عن السعر على واتساب</a>
+        <p class="tiny">السعر بيتحدد في المحل. ابعتلنا اسم الصنف على واتساب ونقولك السعر ونجهزه لك — الدفع عند الاستلام.</p>`
+        : `
         <div class="pd-qty"><span>الكمية</span>
           <div class="step big"><button data-dec="${esc(p.id)}">−</button><span>${n ? qty(n.qty) : '0'}</span><button data-inc="${esc(p.id)}">+</button></div>
         </div>
         <button class="btn primary wide" data-inc="${esc(p.id)}" style="margin-top:12px">${n ? 'زوّد واحدة' : 'أضف للسلة'}</button>
+        <p class="tiny">السعر والوحدة من كتالوج المحل. الدفع عند الاستلام.</p>`}
         ${cartCount() ? `<button class="btn wide" data-cart="1" style="margin-top:10px">اعرض السلة (${cartCount()})</button>` : ''}
-        <p class="tiny">السعر والوحدة من كتالوج المحل. الدفع عند الاستلام.</p>
       </div>
     </div>
   </div>`;
@@ -1796,6 +1810,8 @@ async function placeOrder() {
 function addToCart(pid) {
   const p = (window.__PRODS || []).find(x => x.id === pid);
   if (!p) return;
+  /* صنف من غير سعر: مفيش حاجة تتحط في السلة بسعر 0 */
+  if (isPor(p)) { toast('الصنف ده سعره عند الطلب — اسألنا عليه على واتساب'); return; }
   const it = cart.find(i => i.pid === pid);
   if (it) it.qty = Math.round((it.qty + 1) * 100) / 100;
   else cart.push({ pid: p.id, name: p.name, price: p.price, unit: p.unit, qty: 1 });

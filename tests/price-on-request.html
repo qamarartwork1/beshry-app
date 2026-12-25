@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>اختبار «السعر عند الطلب» — محلي</title>
+<link rel="stylesheet" href="beshry.css">
+<style>
+  html,body{background:#F2EFE6}
+  #tbar{position:sticky;top:0;z-index:999;background:#061B29;color:#FFC928;
+        font:12.5px/1.7 system-ui,-apple-system,"Segoe UI",sans-serif;padding:9px 12px;direction:rtl}
+  #tbar b{color:#fff}
+  #tbar code{direction:ltr;display:inline-block;background:#0C3445;color:#9BE3FF;
+             padding:1px 6px;border-radius:6px;font-size:11.5px;word-break:break-all}
+  #tbar i{font-style:normal;color:rgba(248,247,242,.65)}
+</style>
+</head>
+<body>
+<div id="tbar">اختبار محلي — جاري التحميل…</div>
+<div id="app"><div class="splash"><img class="splash-logo" src="logo-eagle.webp" alt=""><span class="splash-wordmark">بشري ماركت</span></div></div>
+
+<script>
+/* ============================================================
+   هارنس محلي لاختبار فلاج «السعر عند الطلب» — صفحة اختبار بس،
+   مش جزء من التطبيق ومحدش بيوصّلها من جواه.
+   بتحمّل نفس ملفات التطبيق الحقيقية (db-v41.js + beshry-v40.js)،
+   وبتعترض الشبكة بصفوف وهمية بنفس شكل جدول products بالظبط
+   (نفس الأعمدة، ونفس سلوك السياسة: العميل بيشوف active بس).
+   ============================================================ */
+(function () {
+  var Q = new URLSearchParams(location.search);
+  var POR = Q.get('por') === '1';          /* الفلاج: 0 = مقفول (الافتراضي)، 1 = مفتوح */
+  var PROD = Q.get('prod');                /* رقم صنف من الكتالوج الوهمي يتفتح في صفحته */
+  var CATKEY = Q.get('cat') || 'dairy';    /* dairy | meat | all */
+
+  window.__TEST = { por: POR, cat: CATKEY, prod: PROD || '' };
+
+  try { localStorage.clear(); } catch (e) {}
+
+  /* سكربت الخدمة بيشتغل على localhost بس — بنمنعه في صفحة الاختبار */
+  try { if (navigator.serviceWorker) navigator.serviceWorker.register = function () { return Promise.resolve(); }; } catch (e) {}
+
+  window.BESHRY_FLAGS = { priceOnRequest: POR };
+  window.BESHRY_CONFIG = { supabaseUrl: 'https://stub.local', supabaseAnonKey: 'stub-anon-key' };
+
+  /* كتالوج وهمي: أصناف بسعر + أصناف من غير سعر (price 0 / active false)
+     بأسماء وأيقونات زي منتجات التلاجة الحقيقية في الريبو. */
+  var ROWS = [
+    { id:'a0000000-0000-4000-8000-000000000001', name:'لبن جهينة ١ لتر',   price:38,  offer_price:null, unit:'علبة', cat:'ألبان وأجبان', active:true,  sort:1,  img:'p-1' },
+    { id:'a0000000-0000-4000-8000-000000000002', name:'بيض بلدي',          price:95,  offer_price:88,   unit:'طبق',  cat:'ألبان وأجبان', active:true,  sort:2,  img:'p-7' },
+    { id:'a0000000-0000-4000-8000-000000000003', name:'زبادي طبيعي',       price:14,  offer_price:null, unit:'علبة', cat:'ألبان وأجبان', active:true,  sort:3,  img:'p-12' },
+    { id:'a0000000-0000-4000-8000-000000000195', name:'جبنة بالقشطة',      price:0,   offer_price:null, unit:'قطعة', cat:'ألبان وأجبان', active:false, sort:27, img:'p-195' },
+    { id:'a0000000-0000-4000-8000-000000000196', name:'قشطة بلدي',         price:0,   offer_price:null, unit:'قطعة', cat:'ألبان وأجبان', active:false, sort:28, img:'p-196' },
+    { id:'a0000000-0000-4000-8000-000000000198', name:'جبنة بيضا طرية',    price:0,   offer_price:null, unit:'قطعة', cat:'ألبان وأجبان', active:false, sort:30, img:'p-198' },
+    { id:'a0000000-0000-4000-8000-000000000201', name:'جبنة ملح خفيف',     price:0,   offer_price:null, unit:'قطعة', cat:'ألبان وأجبان', active:false, sort:33, img:'p-201' },
+    { id:'a0000000-0000-4000-8000-000000000050', name:'فراخ بلدي',         price:120, offer_price:null, unit:'كجم',  cat:'لحوم ودواجن', active:true,  sort:60, img:'p-50' },
+    { id:'a0000000-0000-4000-8000-000000000210', name:'روستو مدخن',        price:0,   offer_price:null, unit:'قطعة', cat:'لحوم ودواجن', active:false, sort:73, img:'p-210' },
+    { id:'a0000000-0000-4000-8000-000000000214', name:'بسطرمة',            price:0,   offer_price:null, unit:'قطعة', cat:'لحوم ودواجن', active:false, sort:77, img:'p-214' }
+  ];
+
+  function json(o) {
+    return new Response(JSON.stringify(o), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  var realFetch = window.fetch ? window.fetch.bind(window) : null;
+  window.__TEST.productsQuery = '';
+
+  window.fetch = function (input) {
+    var url = String(input && input.url ? input.url : input);
+    if (url.indexOf('https://stub.local') !== 0) return realFetch.apply(null, arguments);
+    var path = url.slice('https://stub.local'.length);
+
+    if (path.indexOf('/rest/v1/products') === 0) {
+      var query = path.split('?')[1] || '';
+      window.__TEST.productsQuery = query;
+      /* محاكاة السياسة: صفوف active بس — إلا لو الاستعلام طلب صراحةً سعر 0 */
+      var open = query.indexOf('price.eq.0') > -1;
+      var rows = ROWS.filter(function (r) {
+        return open ? (r.active || Number(r.price) === 0) : r.active;
+      });
+      return Promise.resolve(json(rows));
+    }
+    if (path.indexOf('/rest/v1/rpc/supervisor_state') === 0) {
+      return Promise.resolve(json({
+        shop_name: 'بشري ماركت', shop_phone: '01204091437', shop_email: '', slogan: 'كل اللي ناقصك، على بابك',
+        whatsapp_phone: '01508079103', complaints_phone: '01501512001', has_code: true,
+        free_delivery: false, free_delivery_until: null, free_delivery_note: ''
+      }));
+    }
+    return Promise.resolve(json({ ok: false }));
+  };
+})();
+</script>
+<script src="db-v41.js"></script>
+<script src="beshry-v40.js"></script>
+<script>
+/* بعد ما التطبيق يقوم: نظبط القسم/الصنف المطلوب للصورة، ونكتب سطر الحالة. */
+(function () {
+  var CATS = { dairy: 'ألبان وأجبان', meat: 'لحوم ودواجن', all: '' };
+
+  window.addEventListener('error', function (e) {
+    var bar = document.getElementById('tbar');
+    if (bar) bar.setAttribute('data-err', String(e.message));
+  });
+
+  function paintBar() {
+    var rows = window.__PRODS || [];
+    var por = rows.filter(function (p) { return !(Number(p.price) > 0); });
+    var bar = document.getElementById('tbar');
+    bar.innerHTML =
+      'اختبار محلي — الفلاج <b>' + (window.__TEST.por ? 'مفتوح (true)' : 'مقفول (false)') + '</b>' +
+      ' <i>·</i> استعلام الأصناف <code>' + String(window.__TEST.productsQuery).replace(/[<>&]/g, '') + '</code>' +
+      ' <i>·</i> ظاهر للعميل: <b>' + rows.length + '</b> صنف' +
+      ' <i>·</i> «السعر عند الطلب»: <b>' + por.length + '</b>' +
+      ' <i>·</i> الشاشة: <b>' + route + '</b>' +
+      (window.__TEST.addTest ? ' <i>·</i> اختبار السلة (' + window.__TEST.addTest.name + '): قبل ' +
+        window.__TEST.addTest.before + ' / بعد ' + window.__TEST.addTest.after +
+        ' / محفوظ ' + window.__TEST.addTest.stored : '');
+  }
+
+  function start() {
+    var cat = CATS[window.__TEST.cat];
+    if (cat) ui.cat = cat;
+    var n = Number(window.__TEST.prod);
+    if (n > 0) {
+      var p = (window.__PRODS || [])[n - 1];
+      if (p) { prodId = p.id; route = 'prod'; }
+    }
+    Promise.resolve(render()).then(function () {
+      /* اختبار السلة: ?add=<رقم الصنف> — بنحاول نضيفه وبنشوف السلة */
+      var a = Number(new URLSearchParams(location.search).get('add'));
+      if (a > 0) {
+        var pp = (window.__PRODS || [])[a - 1];
+        var before = cart.length;
+        if (pp) addToCart(pp.id);
+        var stored = 0;
+        try { stored = JSON.parse(localStorage.getItem('beshry_cart') || '[]').length; } catch (e) {}
+        window.__TEST.addTest = { name: pp ? pp.name : '', before: before, after: cart.length, stored: stored };
+      }
+      paintBar();
+    }, paintBar);
+  }
+
+  var tries = 0;
+  var iv = setInterval(function () {
+    tries++;
+    if ((window.__PRODS && window.__PRODS.length) || tries > 60) {
+      clearInterval(iv);
+      /* مهلة صغيرة كمان: boot بيكمّل رسم شاشة المتجر بعد ما الأصناف توصل،
+         فبنستنى لحد ما يخلص قبل ما نغيّر الصفحة */
+      setTimeout(start, 1500);
+    }
+  }, 100);
+})();
+</script>
+</body>
+</html>
