@@ -20,5 +20,5 @@ window.BESHRY_FLAGS = {
      التفعيل سطر واحد: بدّل false دي لـ true.
      ملاحظة: لازم migrations/2026-12-25-price-on-request.sql يكون اتشغّل على
      القاعدة، وإلا الأصناف دي هتفضل مخفية زي ما هي (من غير أي خطأ في التطبيق). */
-  priceOnRequest: false
+  priceOnRequest: true
 };
