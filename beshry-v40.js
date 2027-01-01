@@ -393,6 +393,70 @@ function streakChip() {
 }
 
 /* سعر العرض بيظهر بس لو موجود وفعليًا أقل من السعر — غير كده مفيش بادج ولا سعر مشطوب */
+/* ===== بانر رأس السنة: الشجرة + عروض الحملة =====
+   بيظهر من ٣١ ديسمبر لحد ١٠ يناير وبعدها بيختفي لوحده.
+   تاريخ آخر يوم بيتاخد من حملة القاعدة نفسها (campaign_end) عشان
+   مايبقاش في التطبيق تاريخين مختلفين لو الحملة اتمدت أو قصرت. */
+const NY_START = '2026-12-31';
+const NY_LAST = '2027-01-10';
+const NY_TREE = `<svg class="ny-tree" viewBox="0 0 128 172" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="شجرة كريسمس بهوية بشري ماركت">
+  <defs>
+    <linearGradient id="nyGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFC928"/>
+      <stop offset="1" stop-color="#D9A514"/>
+    </linearGradient>
+    <radialGradient id="nyGlow" cx="50%" cy="42%" r="52%">
+      <stop offset="0" stop-color="#FFC928" stop-opacity=".20"/>
+      <stop offset="1" stop-color="#FFC928" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="64" cy="88" r="60" fill="url(#nyGlow)"/>
+  <path d="M64 9 L66.7 16.3 L74.5 16.6 L68.4 21.4 L70.5 28.9 L64 24.6 L57.5 28.9 L59.6 21.4 L53.5 16.6 L61.3 16.3 Z" fill="url(#nyGold)"/>
+  <path d="M64 33 L46 73 L82 73 Z" fill="#0C3445" stroke="url(#nyGold)" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M64 57 L38 105 L90 105 Z" fill="#0C3445" stroke="url(#nyGold)" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M64 87 L28 139 L100 139 Z" fill="#0C3445" stroke="url(#nyGold)" stroke-width="2.4" stroke-linejoin="round"/>
+  <rect x="57" y="139" width="14" height="13" rx="2.5" fill="#7A5C0A"/>
+  <path d="M42 155 H86" stroke="url(#nyGold)" stroke-width="2.2" stroke-linecap="round" opacity=".75"/>
+  <g fill="#FFC928">
+    <circle cx="56" cy="65" r="2.7"/>
+    <circle cx="72" cy="69" r="2.3"/>
+    <circle cx="48" cy="96" r="2.7"/>
+    <circle cx="80" cy="93" r="2.3"/>
+    <circle cx="64" cy="99" r="2.2"/>
+    <circle cx="41" cy="129" r="2.7"/>
+    <circle cx="88" cy="127" r="2.3"/>
+    <circle cx="64" cy="121" r="2.2"/>
+  </g>
+  <g fill="#F8F7F2" opacity=".9">
+    <circle cx="64" cy="47" r="1.6"/>
+    <circle cx="60" cy="82" r="1.6"/>
+    <circle cx="68" cy="112" r="1.6"/>
+  </g>
+</svg>`;
+function nyOn() {
+  const t = new Date().toISOString().slice(0, 10);
+  return t >= NY_START && t <= NY_LAST;
+}
+function nyBanner() {
+  if (!nyOn()) return '';
+  const end = String((cust && cust.campaign_end) || '');
+  const endTxt = end ? arDay(end + 'T00:00:00') : '';
+  const sub = (endTxt
+    ? 'عروض الافتتاح مستمرة لحد ' + endTxt + ' — '
+    : 'عروض الافتتاح مستمرة — ')
+    + '٢٥ ج.م على أوردر ٢٠٠+ و٧٥ ج.م على ٥٠٠+.';
+  return `<div class="ny-banner">
+    <div class="ny-txt">
+      <span class="ny-kicker">بشري ماركت · رأس السنة</span>
+      <div class="ny-title">كل سنة وإنت طيب</div>
+      <div class="ny-sub">${sub}</div>
+      <div class="ny-chips"><span class="ny-chip">توصيل مجاني</span><span class="ny-chip">سلسلة ٧ أيام</span></div>
+      <div class="ny-note">أول أوردر من التطبيق · السجاير مستبعدة</div>
+    </div>
+    <span class="ny-tree-wrap">${NY_TREE}</span>
+  </div>`;
+}
+
 function offerOf(p) {
   const pr = Number(p && p.price) || 0;
   const of = (p && p.offer_price != null && p.offer_price !== '') ? Number(p.offer_price) : null;
@@ -977,6 +1041,7 @@ function screenCust() {
       ${hdrSkyline()}
       <div class="hdr-rule"></div>
     </div>
+    ${nyBanner()}
     <div class="quick">${againChip(prods)}${freeChip()}</div>
     ${streakCardHome()}
     ${custBanner()}
